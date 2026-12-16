@@ -133,117 +133,127 @@ class _AddStudentScreenState extends State<AddStudentScreen> {
       body: SafeArea(
         child: Form(
           key: _formKey,
-          child: ListView(
+          // A Column (not a lazy ListView) keeps every field built, so
+          // fields scrolled off screen are still validated on save.
+          child: SingleChildScrollView(
             padding: const EdgeInsets.all(20),
-            children: [
-              TextFormField(
-                controller: _name,
-                enabled: !_saving,
-                textCapitalization: TextCapitalization.words,
-                textInputAction: TextInputAction.next,
-                decoration: const InputDecoration(labelText: 'Full name'),
-                validator: Validators.fullName,
-              ),
-              gap,
-              TextFormField(
-                controller: _phone,
-                enabled: !_saving,
-                keyboardType: TextInputType.phone,
-                textInputAction: TextInputAction.next,
-                decoration: const InputDecoration(
-                  labelText: 'Contact number',
-                  hintText: 'e.g. 012-345 6789',
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                TextFormField(
+                  controller: _name,
+                  enabled: !_saving,
+                  textCapitalization: TextCapitalization.words,
+                  textInputAction: TextInputAction.next,
+                  decoration: const InputDecoration(labelText: 'Full name'),
+                  validator: Validators.fullName,
                 ),
-                validator: Validators.phone,
-              ),
-              gap,
-              DropdownButtonFormField<AgeGroup>(
-                initialValue: _ageGroup,
-                decoration: const InputDecoration(labelText: 'Age group'),
-                items: [
-                  for (final a in AgeGroup.values)
-                    DropdownMenuItem(value: a, child: Text(a.label)),
-                ],
-                onChanged: _saving ? null : (v) => setState(() => _ageGroup = v),
-                validator: (v) => _required(v, 'Choose an age group'),
-              ),
-              gap,
-              DropdownButtonFormField<String>(
-                initialValue: _level,
-                decoration: const InputDecoration(labelText: 'Level'),
-                items: [
-                  for (final l in studentLevels)
-                    DropdownMenuItem(value: l, child: Text(l)),
-                ],
-                onChanged: _saving ? null : (v) => setState(() => _level = v),
-                validator: (v) => _required(v, 'Choose a level'),
-              ),
-              gap,
-              DropdownButtonFormField<ClassType>(
-                initialValue: _classType,
-                decoration: const InputDecoration(labelText: 'Class type'),
-                items: [
-                  for (final t in ClassType.values)
-                    DropdownMenuItem(value: t, child: Text(t.label)),
-                ],
-                onChanged:
-                    _saving ? null : (v) => setState(() => _classType = v),
-                validator: (v) => _required(v, 'Choose a class type'),
-              ),
-              gap,
-              TextFormField(
-                controller: _fee,
-                enabled: !_saving,
-                keyboardType:
-                    const TextInputType.numberWithOptions(decimal: true),
-                inputFormatters: [
-                  FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
-                ],
-                textInputAction: TextInputAction.next,
-                decoration: const InputDecoration(
-                  labelText: 'Monthly fee',
-                  prefixText: 'RM ',
+                gap,
+                TextFormField(
+                  controller: _phone,
+                  enabled: !_saving,
+                  keyboardType: TextInputType.phone,
+                  textInputAction: TextInputAction.next,
+                  decoration: const InputDecoration(
+                    labelText: 'Contact number',
+                    hintText: 'e.g. 012-345 6789',
+                  ),
+                  validator: Validators.phone,
                 ),
-                validator: Validators.fee,
-              ),
-              gap,
-              DropdownButtonFormField<int>(
-                initialValue: _dueDay,
-                decoration:
-                    const InputDecoration(labelText: 'Fee due every month on'),
-                menuMaxHeight: 320,
-                items: [
-                  for (var d = 1; d <= 28; d++)
-                    DropdownMenuItem(value: d, child: Text(ordinal(d))),
-                ],
-                onChanged: _saving
-                    ? null
-                    : (v) => setState(() => _dueDay = v ?? _defaultDueDay),
-              ),
-              gap,
-              TextFormField(
-                controller: _notes,
-                enabled: !_saving,
-                minLines: 3,
-                maxLines: 5,
-                textCapitalization: TextCapitalization.sentences,
-                decoration: const InputDecoration(
-                  labelText: 'Notes (optional)',
-                  alignLabelWithHint: true,
+                gap,
+                DropdownButtonFormField<AgeGroup>(
+                  initialValue: _ageGroup,
+                  decoration: const InputDecoration(labelText: 'Age group'),
+                  items: [
+                    for (final a in AgeGroup.values)
+                      DropdownMenuItem(value: a, child: Text(a.label)),
+                  ],
+                  onChanged: _saving
+                      ? null
+                      : (v) => setState(() => _ageGroup = v),
+                  validator: (v) => _required(v, 'Choose an age group'),
                 ),
-              ),
-              const SizedBox(height: 24),
-              FilledButton(
-                onPressed: _saving ? null : _save,
-                child: _saving
-                    ? const SizedBox(
-                        width: 22,
-                        height: 22,
-                        child: CircularProgressIndicator(strokeWidth: 2.5),
-                      )
-                    : const Text('Save student'),
-              ),
-            ],
+                gap,
+                DropdownButtonFormField<String>(
+                  initialValue: _level,
+                  decoration: const InputDecoration(labelText: 'Level'),
+                  items: [
+                    for (final l in studentLevels)
+                      DropdownMenuItem(value: l, child: Text(l)),
+                  ],
+                  onChanged: _saving ? null : (v) => setState(() => _level = v),
+                  validator: (v) => _required(v, 'Choose a level'),
+                ),
+                gap,
+                DropdownButtonFormField<ClassType>(
+                  initialValue: _classType,
+                  decoration: const InputDecoration(labelText: 'Class type'),
+                  items: [
+                    for (final t in ClassType.values)
+                      DropdownMenuItem(value: t, child: Text(t.label)),
+                  ],
+                  onChanged: _saving
+                      ? null
+                      : (v) => setState(() => _classType = v),
+                  validator: (v) => _required(v, 'Choose a class type'),
+                ),
+                gap,
+                TextFormField(
+                  controller: _fee,
+                  enabled: !_saving,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  inputFormatters: [
+                    FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
+                  ],
+                  textInputAction: TextInputAction.next,
+                  decoration: const InputDecoration(
+                    labelText: 'Monthly fee',
+                    prefixText: 'RM ',
+                  ),
+                  validator: Validators.fee,
+                ),
+                gap,
+                DropdownButtonFormField<int>(
+                  initialValue: _dueDay,
+                  decoration: const InputDecoration(
+                    labelText: 'Fee due every month on',
+                  ),
+                  menuMaxHeight: 320,
+                  items: [
+                    for (var d = 1; d <= 28; d++)
+                      DropdownMenuItem(value: d, child: Text(ordinal(d))),
+                  ],
+                  onChanged: _saving
+                      ? null
+                      : (v) => setState(() => _dueDay = v ?? _defaultDueDay),
+                ),
+                gap,
+                TextFormField(
+                  controller: _notes,
+                  enabled: !_saving,
+                  minLines: 3,
+                  maxLines: 5,
+                  textCapitalization: TextCapitalization.sentences,
+                  decoration: const InputDecoration(
+                    labelText: 'Notes (optional)',
+                    alignLabelWithHint: true,
+                  ),
+                ),
+                const SizedBox(height: 24),
+                FilledButton(
+                  onPressed: _saving ? null : _save,
+                  child: _saving
+                      ? const SizedBox(
+                          width: 22,
+                          height: 22,
+                          child: CircularProgressIndicator(strokeWidth: 2.5),
+                        )
+                      : const Text('Save student'),
+                ),
+              ],
+            ),
           ),
         ),
       ),
