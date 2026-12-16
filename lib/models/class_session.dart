@@ -10,6 +10,7 @@ class ClassSession {
     required this.location,
     required this.studentIds,
     this.isCancelled = false,
+    this.conflictIds = const [],
   });
 
   final String id;
@@ -22,6 +23,16 @@ class ClassSession {
 
   /// FR-18: a cancelled class gets no reminder.
   final bool isCancelled;
+
+  /// FR-07: ids of the classes it clashed with when the tutor chose
+  /// "Save anyway" (TC-44). Empty when there was no clash.
+  final List<String> conflictIds;
+
+  bool get hasConflict => conflictIds.isNotEmpty;
+
+  /// True when the class starts on the same calendar day as [day].
+  bool isOn(DateTime day) =>
+      start.year == day.year && start.month == day.month && start.day == day.day;
 
   /// How long before the class the reminder is sent (FR-18).
   static const reminderLead = Duration(hours: 1);
@@ -57,6 +68,7 @@ class ClassSession {
     String? location,
     List<String>? studentIds,
     bool? isCancelled,
+    List<String>? conflictIds,
   }) {
     return ClassSession(
       id: id ?? this.id,
@@ -67,6 +79,7 @@ class ClassSession {
       location: location ?? this.location,
       studentIds: studentIds ?? this.studentIds,
       isCancelled: isCancelled ?? this.isCancelled,
+      conflictIds: conflictIds ?? this.conflictIds,
     );
   }
 }
