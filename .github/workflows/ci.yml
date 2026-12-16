@@ -1,0 +1,87 @@
+# TutorIQ CI (STD TC-NF-06 secret scan, TC-NF-09 CI + coverage).
+# Runs on every push and on every pull request into develop or main.
+name: CI
+
+on:
+  push:
+  pull_request:
+    branches: [develop, main]
+
+# Cancel an older run of the same branch when a new commit arrives.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Analyze, test and coverage
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.6
+          channel: stable
+          cache: true
+
+      # firebase_options.dart is gitignored, so CI makes a dummy one.
+      # Tests never talk to the real Firebase project.
+      - name: Create dummy firebase_options.dart
+        run: |
+          if [ ! -f lib/firebase_options.dart ]; then
+          cat > lib/firebase_options.dart <<'EOF'
+          // CI ONLY: dummy values so the app compiles. Not a real project.
+          import 'package:firebase_core/firebase_core.dart';
+
+          class DefaultFirebaseOptions {
+            static const FirebaseOptions currentPlatform = FirebaseOptions(
+              apiKey: 'ci-dummy',
+              appId: '1:000000000000:android:0000000000000000',
+              messagingSenderId: '000000000000',
+              projectId: 'ci-dummy',
+            );
+          }
+          EOF
+          fi
+
+      - name: Install packages
+        run: flutter pub get
+
+      - name: Analyze
+        run: flutter analyze
+
+      - name: Run tests with coverage
+        run: flutter test --coverage
+
+      - name: Coverage summary (STD targets)
+        run: dart run tool/coverage_check.dart | tee coverage/summary.txt
+
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: coverage/
+          if-no-files-found: ignore
+
+  secrets:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # scan the whole history, not only the last commit
+
+      - name: Gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
