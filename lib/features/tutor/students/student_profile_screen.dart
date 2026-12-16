@@ -24,7 +24,8 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
   @override
   void initState() {
     super.initState();
-    context.read<StudentsProvider>().ensureLoaded();
+    // Start loading after this build, not during it.
+    Future.microtask(context.read<StudentsProvider>().ensureLoaded);
   }
 
   @override
@@ -36,7 +37,7 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
     if (student == null) {
       return Scaffold(
         appBar: AppBar(),
-        body: students.loading
+        body: !students.loaded && students.error == null
             ? const Center(child: CircularProgressIndicator())
             : const EmptyState(
                 icon: Icons.person_off_outlined,
