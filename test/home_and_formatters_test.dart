@@ -7,7 +7,9 @@ import 'package:tutor_app_management/models/app_user.dart';
 import 'package:tutor_app_management/models/class_session.dart';
 import 'package:tutor_app_management/models/overdue_payment.dart';
 
-class _FailingClasses implements ClassRepository {
+class _FailingClasses extends MockClassRepository {
+  _FailingClasses() : super(delay: Duration.zero);
+
   @override
   Future<List<ClassSession>> fetchForDay(DateTime day) =>
       Future.error(Exception('offline'));
