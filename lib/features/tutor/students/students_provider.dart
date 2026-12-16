@@ -27,6 +27,13 @@ class StudentsProvider extends ChangeNotifier {
   /// True when there are no students at all (not even inactive ones).
   bool get isEmpty => _all.isEmpty;
 
+  /// All active students sorted by name, ignoring search (BR-10).
+  /// Used by pickers such as the class form.
+  List<Student> get active => [
+        for (final s in _all)
+          if (s.isActive) s,
+      ]..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+
   /// The list to show: filtered by search and BR-10,
   /// sorted active first, then by name.
   List<Student> get visible {

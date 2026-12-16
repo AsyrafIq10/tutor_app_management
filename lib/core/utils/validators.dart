@@ -44,6 +44,18 @@ class Validators {
   static String? paymentAmount(String? value) =>
       _money(value, empty: 'Enter the amount', name: 'Amount');
 
+  /// FR-06: a class needs a title, e.g. "HSK 1 Group".
+  static String? classTitle(String? value) {
+    if ((value ?? '').trim().isEmpty) return 'Enter a class title';
+    return null;
+  }
+
+  /// FR-06: where the class takes place, e.g. "Online (Zoom)".
+  static String? location(String? value) {
+    if ((value ?? '').trim().isEmpty) return 'Enter a location';
+    return null;
+  }
+
   /// FR-15: a progress note cannot be empty.
   static String? progressNote(String? value) {
     if ((value ?? '').trim().isEmpty) return 'Write a progress note';

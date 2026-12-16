@@ -36,3 +36,12 @@ String greetingFor(DateTime time) {
 
 /// "Wednesday, 18 November".
 String longDate(DateTime date) => DateFormat('EEEE, d MMMM', 'en_US').format(date);
+
+/// "10:00 AM".
+String formatTime(DateTime time) => _time.format(time);
+
+/// "Wed, 17 Dec".
+String shortDate(DateTime date) => DateFormat('EEE, d MMM', 'en_US').format(date);
+
+/// "December 2026".
+String monthYear(DateTime date) => DateFormat('MMMM yyyy', 'en_US').format(date);
