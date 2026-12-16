@@ -5,6 +5,8 @@ import '../../features/auth/auth_provider.dart';
 import '../../features/auth/login_screen.dart';
 import '../../features/student/student_home_screen.dart';
 import '../../features/tutor/home/tutor_home_screen.dart';
+import '../../features/tutor/schedule/class_form_screen.dart';
+import '../../features/tutor/schedule/schedule_screen.dart';
 import '../../features/tutor/students/add_student_screen.dart';
 import '../../features/tutor/students/student_profile_screen.dart';
 import '../../features/tutor/students/students_screen.dart';
@@ -21,6 +23,14 @@ class TutorRoutes {
   static const chatbot = '/tutor/chatbot';
   static const addStudent = '/tutor/add-student';
   static String student(String id) => '/tutor/student/$id';
+  static const addClass = '/tutor/class/new';
+  static String editClass(String id) => '/tutor/class/$id';
+
+  /// New class on [day], e.g. /tutor/class/new?date=2026-12-17.
+  static String addClassOn(DateTime day) =>
+      '$addClass?date=${day.year.toString().padLeft(4, '0')}-'
+      '${day.month.toString().padLeft(2, '0')}-'
+      '${day.day.toString().padLeft(2, '0')}';
 }
 
 /// Where the router should send the user, or null to stay.
@@ -59,6 +69,19 @@ GoRouter createRouter(AuthProvider auth) {
         path: TutorRoutes.addStudent,
         builder: (_, _) => const AddStudentScreen(),
       ),
+      // Must come before /tutor/class/:id so "new" is not read as an id.
+      GoRoute(
+        path: TutorRoutes.addClass,
+        builder: (_, state) => ClassFormScreen(
+          initialDate:
+              DateTime.tryParse(state.uri.queryParameters['date'] ?? ''),
+        ),
+      ),
+      GoRoute(
+        path: '/tutor/class/:id',
+        builder: (_, state) =>
+            ClassFormScreen(classId: state.pathParameters['id']!),
+      ),
       GoRoute(
         path: '/tutor/student/:id',
         builder: (_, state) =>
@@ -86,10 +109,7 @@ GoRouter createRouter(AuthProvider auth) {
           StatefulShellBranch(routes: [
             GoRoute(
               path: TutorRoutes.schedule,
-              builder: (_, _) => const ComingSoonScreen(
-                title: 'Schedule',
-                icon: Icons.calendar_month_outlined,
-              ),
+              builder: (_, _) => const ScheduleScreen(),
             ),
           ]),
           StatefulShellBranch(routes: [

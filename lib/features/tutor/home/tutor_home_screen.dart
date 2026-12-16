@@ -7,13 +7,11 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/coming_soon.dart';
 import '../../../core/widgets/empty_state.dart';
-import '../../../core/widgets/initials_avatar.dart';
-import '../../../core/widgets/status_chip.dart';
 import '../../../data/class_repository.dart';
 import '../../../data/payment_repository.dart';
-import '../../../models/class_session.dart';
-import '../../../models/enums.dart';
 import '../../auth/auth_provider.dart';
+import '../schedule/class_card.dart';
+import '../schedule/schedule_provider.dart';
 import '../students/students_provider.dart';
 import 'tutor_home_provider.dart';
 
@@ -40,12 +38,31 @@ class _HomeView extends StatefulWidget {
 }
 
 class _HomeViewState extends State<_HomeView> {
+  late final ScheduleProvider _schedule;
+  late int _seenRevision;
+
   @override
   void initState() {
     super.initState();
+    // Reload today's classes after a class is added, edited or cancelled.
+    _schedule = context.read<ScheduleProvider>();
+    _seenRevision = _schedule.revision;
+    _schedule.addListener(_onScheduleChanged);
     // Needed for the avatars on class cards.
     // Start loading after this build, not during it.
     Future.microtask(context.read<StudentsProvider>().ensureLoaded);
+  }
+
+  void _onScheduleChanged() {
+    if (_schedule.revision == _seenRevision) return;
+    _seenRevision = _schedule.revision;
+    context.read<TutorHomeProvider>().load();
+  }
+
+  @override
+  void dispose() {
+    _schedule.removeListener(_onScheduleChanged);
+    super.dispose();
   }
 
   @override
@@ -159,7 +176,10 @@ class _HomeViewState extends State<_HomeView> {
       for (final c in home.todayClasses)
         Padding(
           padding: const EdgeInsets.only(bottom: 12),
-          child: _ClassCard(session: c),
+          child: ClassCard(
+            session: c,
+            onTap: () => context.push(TutorRoutes.editClass(c.id)),
+          ),
         ),
     ];
   }
@@ -178,71 +198,6 @@ class _SectionTitle extends StatelessWidget {
             fontWeight: FontWeight.w700,
             color: AppColors.textDark,
           ),
-    );
-  }
-}
-
-class _ClassCard extends StatelessWidget {
-  const _ClassCard({required this.session});
-
-  final ClassSession session;
-
-  @override
-  Widget build(BuildContext context) {
-    final students = context.watch<StudentsProvider>();
-    final initials = [
-      for (final id in session.studentIds) students.byId(id)?.initials,
-    ].whereType<String>().toList();
-    final text = Theme.of(context).textTheme;
-    final isGroup = session.type == ClassType.group;
-
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    timeRange(session.start, session.end),
-                    style: text.labelLarge?.copyWith(color: AppColors.primary),
-                  ),
-                ),
-                StatusChip(
-                  label: session.type.label,
-                  tone: isGroup ? StatusTone.mint : StatusTone.neutral,
-                  icon: isGroup ? Icons.groups_outlined : Icons.person_outline,
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Text(
-              session.title,
-              style: text.titleMedium?.copyWith(
-                fontWeight: FontWeight.w600,
-                color: AppColors.textDark,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Row(
-              children: [
-                const Icon(Icons.place_outlined,
-                    size: 16, color: AppColors.textMuted),
-                const SizedBox(width: 4),
-                Expanded(
-                  child: Text(
-                    session.location,
-                    style: text.bodySmall?.copyWith(color: AppColors.textMuted),
-                  ),
-                ),
-                AvatarStack(initials: initials, size: 28),
-              ],
-            ),
-          ],
-        ),
-      ),
     );
   }
 }
@@ -325,7 +280,7 @@ class _QuickActions extends StatelessWidget {
       (
         Icons.event_outlined,
         'Add class',
-        () => showComingSoon(context, 'Add class'),
+        () => context.push(TutorRoutes.addClassOn(DateTime.now())),
       ),
       (
         Icons.receipt_long_outlined,
