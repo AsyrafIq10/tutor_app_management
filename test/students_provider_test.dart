@@ -38,14 +38,19 @@ void main() {
 
   List<String> names() => provider.visible.map((s) => s.name).toList();
 
-  test('inactive students are hidden by default (BR-10)', () {
+  test('TC-40 inactive students are hidden by default (BR-10)', () {
     expect(names(), isNot(contains('Brandon Lee')));
     expect(names(), hasLength(3));
   });
 
-  test('toggle shows inactive students, sorted after active ones', () {
+  test('TC-41 toggle shows inactive students, sorted after active ones', () {
     provider.setShowInactive(true);
     expect(names(), ['Aisyah Rahman', 'Daniel Lim', 'Kevin Wong', 'Brandon Lee']);
+  });
+
+  test('TC-08 search "ais" lists only Aisyah Rahman', () {
+    provider.setQuery('ais');
+    expect(names(), ['Aisyah Rahman']);
   });
 
   test('search by partial name ignores case', () {
@@ -55,21 +60,23 @@ void main() {
     expect(names(), ['Daniel Lim']);
   });
 
-  test('search by phone digits ignores spaces and dashes', () {
+  test('TC-38 search by phone digits ignores spaces and dashes', () {
+    provider.setQuery('4410');
+    expect(names(), ['Kevin Wong']);
     provider.setQuery('3456');
     expect(names(), ['Daniel Lim']);
     provider.setQuery('017 889');
     expect(names(), ['Aisyah Rahman']);
   });
 
-  test('duplicate name check ignores case and spaces (BR-03)', () {
+  test('TC-37 duplicate name check ignores case and spaces (BR-03)', () {
     expect(provider.findDuplicate('  daniel   LIM '), isNotNull);
     expect(provider.findDuplicate('Brandon Lee')?.id, '4'); // inactive too
     expect(provider.findDuplicate('Daniel Lin'), isNull);
     expect(provider.findDuplicate('   '), isNull);
   });
 
-  test('a newly added student appears in the list', () async {
+  test('TC-06 a newly added student appears in the list', () async {
     final saved = await provider.add(_student('', 'Mei Ling Tan', '016-404 7788'));
     expect(saved.id, isNotEmpty);
     expect(names(), contains('Mei Ling Tan'));

@@ -37,11 +37,25 @@ class Validators {
   }
 
   /// A number above 0 with at most 2 decimal places.
-  static String? fee(String? value) {
+  static String? fee(String? value) =>
+      _money(value, empty: 'Enter the monthly fee', name: 'Fee');
+
+  /// FR-10: payment amount must be more than 0 (RM 0.01 is the smallest).
+  static String? paymentAmount(String? value) =>
+      _money(value, empty: 'Enter the amount', name: 'Amount');
+
+  /// FR-15: a progress note cannot be empty.
+  static String? progressNote(String? value) {
+    if ((value ?? '').trim().isEmpty) return 'Write a progress note';
+    return null;
+  }
+
+  static String? _money(String? value,
+      {required String empty, required String name}) {
     final text = (value ?? '').trim().replaceAll(',', '');
-    if (text.isEmpty) return 'Enter the monthly fee';
+    if (text.isEmpty) return empty;
     if (!_feeRegex.hasMatch(text)) return 'Enter a valid amount, e.g. 150';
-    if (double.parse(text) <= 0) return 'Fee must be more than 0';
+    if (double.parse(text) <= 0) return '$name must be more than 0';
     return null;
   }
 }

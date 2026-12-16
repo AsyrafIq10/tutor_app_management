@@ -44,7 +44,8 @@ class _HomeViewState extends State<_HomeView> {
   void initState() {
     super.initState();
     // Needed for the avatars on class cards.
-    context.read<StudentsProvider>().ensureLoaded();
+    // Start loading after this build, not during it.
+    Future.microtask(context.read<StudentsProvider>().ensureLoaded);
   }
 
   @override

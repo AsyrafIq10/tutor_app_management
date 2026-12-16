@@ -25,7 +25,9 @@ class _StudentsScreenState extends State<StudentsScreen> {
     super.initState();
     final students = context.read<StudentsProvider>();
     _search = TextEditingController(text: students.query);
-    students.ensureLoaded();
+    // Start loading after this build, not during it (Flutter does not
+    // allow a provider to notify listeners while widgets are building).
+    Future.microtask(students.ensureLoaded);
   }
 
   @override
@@ -90,7 +92,8 @@ class _StudentsScreenState extends State<StudentsScreen> {
   }
 
   Widget _buildList(StudentsProvider students) {
-    if (students.loading && !students.loaded) {
+    // Spinner until the first load finishes (also before it has started).
+    if (!students.loaded && students.error == null) {
       return const Center(child: CircularProgressIndicator());
     }
     if (students.error != null && !students.loaded) {

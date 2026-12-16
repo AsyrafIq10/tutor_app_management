@@ -9,6 +9,7 @@ import '../../features/tutor/students/add_student_screen.dart';
 import '../../features/tutor/students/student_profile_screen.dart';
 import '../../features/tutor/students/students_screen.dart';
 import '../../features/tutor/tutor_shell.dart';
+import '../../models/app_user.dart';
 import '../widgets/coming_soon.dart';
 
 /// Paths used by the tutor area, so screens don't repeat string literals.
@@ -22,29 +23,32 @@ class TutorRoutes {
   static String student(String id) => '/tutor/student/$id';
 }
 
+/// Where the router should send the user, or null to stay.
+/// Kept as a plain function so it can be unit tested (TC-03).
+String? redirectFor(AuthStatus status, AppUser? user, String location) {
+  if (status == AuthStatus.unknown) {
+    return location == '/splash' ? null : '/splash';
+  }
+  if (status == AuthStatus.unauthenticated || user == null) {
+    return location == '/login' ? null : '/login';
+  }
+
+  // Authenticated: send each role to its own area (FR-01 acceptance:
+  // a student can never reach tutor screens).
+  final isTutor = user.isTutor;
+  final home = isTutor ? TutorRoutes.home : '/student';
+  if (location == '/login' || location == '/splash') return home;
+  if (location.startsWith('/tutor') && !isTutor) return home;
+  if (location.startsWith('/student') && isTutor) return home;
+  return null;
+}
+
 GoRouter createRouter(AuthProvider auth) {
   return GoRouter(
     initialLocation: '/splash',
     refreshListenable: auth,
-    redirect: (context, state) {
-      final location = state.matchedLocation;
-
-      if (auth.status == AuthStatus.unknown) {
-        return location == '/splash' ? null : '/splash';
-      }
-      if (auth.status == AuthStatus.unauthenticated) {
-        return location == '/login' ? null : '/login';
-      }
-
-      // Authenticated: send each role to its own area (FR-01 acceptance:
-      // a student can never reach tutor screens).
-      final isTutor = auth.user!.isTutor;
-      final home = isTutor ? TutorRoutes.home : '/student';
-      if (location == '/login' || location == '/splash') return home;
-      if (location.startsWith('/tutor') && !isTutor) return home;
-      if (location.startsWith('/student') && isTutor) return home;
-      return null;
-    },
+    redirect: (context, state) =>
+        redirectFor(auth.status, auth.user, state.matchedLocation),
     routes: [
       GoRoute(path: '/splash', builder: (_, _) => const _SplashScreen()),
       GoRoute(path: '/login', builder: (_, _) => const LoginScreen()),
