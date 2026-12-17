@@ -6,6 +6,7 @@ import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/empty_state.dart';
+import '../attendance/attendance_provider.dart';
 import '../students/students_provider.dart';
 import 'class_card.dart';
 import 'schedule_provider.dart';
@@ -87,6 +88,11 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
       );
     }
     final classes = schedule.classesOn(schedule.selectedDay);
+    // Summaries for "Attendance taken" on the cards. Skips classes it
+    // already asked for, so calling it on every build is cheap.
+    final attendance = context.read<AttendanceProvider>();
+    final ids = [for (final c in classes) c.id];
+    Future.microtask(() => attendance.loadForClasses(ids));
     if (classes.isEmpty) {
       return EmptyState(
         icon: Icons.event_available_outlined,
@@ -105,6 +111,8 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
         itemBuilder: (context, i) => ClassCard(
           session: classes[i],
           onTap: () => context.push(TutorRoutes.editClass(classes[i].id)),
+          onAttendance: () =>
+              context.push(TutorRoutes.attendance(classes[i].id)),
         ),
       ),
     );
