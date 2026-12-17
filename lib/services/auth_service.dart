@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
@@ -12,19 +14,29 @@ class AuthException implements Exception {
 }
 
 class AuthService {
-  AuthService({FirebaseAuth? auth, FirebaseFirestore? firestore})
-      : _auth = auth ?? FirebaseAuth.instance,
+  AuthService({
+    FirebaseAuth? auth,
+    FirebaseFirestore? firestore,
+    this.timeout = const Duration(seconds: 20),
+  })  : _auth = auth ?? FirebaseAuth.instance,
         _db = firestore ?? FirebaseFirestore.instance;
 
   final FirebaseAuth _auth;
   final FirebaseFirestore _db;
+
+  /// TC-NF-07: how long to wait for Firebase before giving up with the
+  /// "No internet connection" message, so the spinner never hangs forever.
+  final Duration timeout;
 
   /// Called once at app start. Returns the saved user, or null.
   Future<AppUser?> restoreSession() async {
     final firebaseUser = await _auth.authStateChanges().first;
     if (firebaseUser == null) return null;
     try {
-      return await _loadProfile(firebaseUser);
+      return await _loadProfile(firebaseUser).timeout(
+        timeout,
+        onTimeout: () => throw _offline,
+      );
     } on AuthException catch (e) {
       if (e.type == AuthErrorType.noRole) await _auth.signOut();
       return null;
@@ -34,17 +46,24 @@ class AuthService {
   /// FR-01: sign in, then read the role from Firestore.
   Future<AppUser> signIn(String email, String password) async {
     try {
-      final cred = await _auth.signInWithEmailAndPassword(
-        email: email.trim(),
-        password: password,
+      return await _signIn(email, password).timeout(
+        timeout,
+        onTimeout: () => throw _offline,
       );
-      return await _loadProfile(cred.user!);
     } on FirebaseAuthException catch (e) {
       throw _mapAuthError(e);
     } on AuthException catch (e) {
       if (e.type == AuthErrorType.noRole) await _auth.signOut();
       rethrow;
     }
+  }
+
+  Future<AppUser> _signIn(String email, String password) async {
+    final cred = await _auth.signInWithEmailAndPassword(
+      email: email.trim(),
+      password: password,
+    );
+    return _loadProfile(cred.user!);
   }
 
   Future<void> signOut() => _auth.signOut();
