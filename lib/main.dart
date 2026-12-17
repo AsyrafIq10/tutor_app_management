@@ -5,10 +5,12 @@ import 'package:provider/provider.dart';
 
 import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
+import 'data/attendance_repository.dart';
 import 'data/class_repository.dart';
 import 'data/payment_repository.dart';
 import 'data/student_repository.dart';
 import 'features/auth/auth_provider.dart';
+import 'features/tutor/attendance/attendance_provider.dart';
 import 'features/tutor/schedule/schedule_provider.dart';
 import 'features/tutor/students/students_provider.dart';
 import 'firebase_options.dart'; // created by `flutterfire configure`
@@ -28,6 +30,9 @@ Future<void> main() async {
         Provider<StudentRepository>(create: (_) => MockStudentRepository()),
         Provider<ClassRepository>(create: (_) => MockClassRepository()),
         Provider<PaymentRepository>(create: (_) => MockPaymentRepository()),
+        Provider<AttendanceRepository>(
+          create: (_) => MockAttendanceRepository(),
+        ),
         ChangeNotifierProvider(
           create: (context) =>
               StudentsProvider(context.read<StudentRepository>()),
@@ -35,6 +40,10 @@ Future<void> main() async {
         ChangeNotifierProvider(
           create: (context) =>
               ScheduleProvider(context.read<ClassRepository>()),
+        ),
+        ChangeNotifierProvider(
+          create: (context) =>
+              AttendanceProvider(context.read<AttendanceRepository>()),
         ),
       ],
       child: const TutorIQApp(),
