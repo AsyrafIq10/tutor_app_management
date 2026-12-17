@@ -276,6 +276,27 @@ describe('The tutor manages business data within the rules', () => {
     await assertFails(deleteDoc(doc(db, 'progress/e1')));
   });
 
+  test('documents shaped exactly like the app writes them are accepted', async () => {
+    // Same fields as lib/data/firestore/firestore_mappers.dart.
+    const db = tutor();
+    await assertSucceeds(setDoc(doc(db, 'students/s9'), {
+      name: 'Daniel Lim', phone: '012-345 6789', ageGroup: 'teen', level: 'HSK 2',
+      classType: 'oneToOne', monthlyFee: 240.5, dueDay: 10, createdAt: start,
+      notes: '', isActive: true,
+    }));
+    await assertSucceeds(setDoc(doc(db, 'classes/c9'), {
+      title: 'HSK 1 Group', start, end, type: 'group', location: 'Online',
+      studentIds: ['s1', 's9'], isCancelled: false, conflictIds: [],
+    }));
+    await assertSucceeds(setDoc(doc(db, 'classes/c9/attendance/s9'),
+      { studentId: 's9', status: 'absent', markedAt: end }));
+    await assertSucceeds(setDoc(doc(db, 'payments/p9'), {
+      studentId: 's9', year: 2026, month: 12, amount: 100, paidOn: start,
+      recordedAt: end, method: 'qr', isDeposit: true, receiptLocalPath: null,
+      note: 'Deposit',
+    }));
+  });
+
   test('anything outside the listed collections is denied', async () => {
     await assertFails(setDoc(doc(tutor(), 'secrets/x'), { a: 1 }));
     await assertFails(getDoc(doc(tutor(), 'secrets/x')));

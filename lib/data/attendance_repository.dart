@@ -1,7 +1,7 @@
 import '../models/attendance.dart';
 
 /// Screens and providers depend only on this interface.
-/// A Firestore version will replace [MockAttendanceRepository] later.
+/// The Firestore version (lib/data/firestore) replaces [MockAttendanceRepository] later.
 abstract class AttendanceRepository {
   /// The records of one class (empty when attendance was not taken).
   Future<List<AttendanceRecord>> fetchForClass(String classId);
@@ -22,7 +22,7 @@ class MockAttendanceRepository implements AttendanceRepository {
   MockAttendanceRepository({
     this.delay = const Duration(milliseconds: 300),
     Map<String, List<AttendanceRecord>>? seed,
-  }) : _byClass = {...(seed ?? _seedAttendance(DateTime.now()))};
+  }) : _byClass = {...(seed ?? sampleAttendance(DateTime.now()))};
 
   /// Fake network delay so loading states are visible.
   final Duration delay;
@@ -63,7 +63,7 @@ class MockAttendanceRepository implements AttendanceRepository {
 
 /// Yesterday's class "c6" (Aisyah) already has attendance, so the
 /// "Attendance taken" state is visible in the app.
-Map<String, List<AttendanceRecord>> _seedAttendance(DateTime now) => {
+Map<String, List<AttendanceRecord>> sampleAttendance(DateTime now) => {
       'c6': [
         AttendanceRecord(
           classId: 'c6',

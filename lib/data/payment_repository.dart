@@ -1,7 +1,7 @@
 import '../models/payment.dart';
 
 /// Screens and providers depend only on this interface.
-/// A Firestore version will replace [MockPaymentRepository] later.
+/// The Firestore version (lib/data/firestore) replaces [MockPaymentRepository] later.
 abstract class PaymentRepository {
   /// All payments for one fee month (every student).
   Future<List<Payment>> fetchForMonth(int year, int month);
@@ -26,7 +26,7 @@ class MockPaymentRepository implements PaymentRepository {
   MockPaymentRepository({
     this.delay = const Duration(milliseconds: 400),
     List<Payment>? seed,
-  }) : _payments = [...(seed ?? _seedPayments(DateTime.now()))];
+  }) : _payments = [...(seed ?? samplePayments(DateTime.now()))];
 
   /// Fake network delay so loading states are visible.
   final Duration delay;
@@ -81,7 +81,7 @@ class MockPaymentRepository implements PaymentRepository {
 
 /// Sample data matching the mock students (all added on 1 Sep 2026):
 /// earlier months are paid in full; this month shows every status.
-List<Payment> _seedPayments(DateTime now) {
+List<Payment> samplePayments(DateTime now) {
   final result = <Payment>[];
   var id = 0;
   void pay(String student, int monthOffset, double amount, int day,

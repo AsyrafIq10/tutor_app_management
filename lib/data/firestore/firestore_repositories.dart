@@ -1,0 +1,226 @@
+import 'dart:async';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+import '../../models/attendance.dart';
+import '../../models/class_session.dart';
+import '../../models/payment.dart';
+import '../../models/student.dart';
+import '../attendance_repository.dart';
+import '../class_repository.dart';
+import '../payment_repository.dart';
+import '../student_repository.dart';
+import 'firestore_mappers.dart';
+
+/// Collection names, shared with firestore.rules and the sample data.
+class FirestorePaths {
+  FirestorePaths._();
+  static const students = 'students';
+  static const classes = 'classes';
+  static const attendance = 'attendance';
+  static const payments = 'payments';
+}
+
+/// Firestore keeps a write made offline on the phone and sends it when the
+/// connection is back, but the Future only finishes once the server
+/// confirms. So we wait at most [wait]; after that the write is safely
+/// queued, and reads already show it (TC-NF-07: the app keeps working
+/// offline instead of spinning).
+Future<void> writeOrQueue(Future<void> write, Duration wait) =>
+    write.timeout(wait, onTimeout: () {});
+
+const defaultWriteWait = Duration(seconds: 8);
+
+// ---- Students ----
+
+class FirestoreStudentRepository implements StudentRepository {
+  FirestoreStudentRepository(this._db, {this.writeWait = defaultWriteWait});
+
+  final FirebaseFirestore _db;
+  final Duration writeWait;
+
+  CollectionReference<Map<String, dynamic>> get _col =>
+      _db.collection(FirestorePaths.students);
+
+  @override
+  Future<List<Student>> fetchAll() async {
+    final snap = await _col.get();
+    return [
+      for (final d in snap.docs) FirestoreMappers.studentFromMap(d.id, d.data()),
+    ];
+  }
+
+  @override
+  Future<Student> add(Student student) async {
+    final ref = _col.doc(); // the id is made on the phone, so it works offline
+    final saved = student.copyWith(id: ref.id);
+    await writeOrQueue(ref.set(FirestoreMappers.studentToMap(saved)), writeWait);
+    return saved;
+  }
+}
+
+// ---- Classes ----
+
+class FirestoreClassRepository implements ClassRepository {
+  FirestoreClassRepository(this._db, {this.writeWait = defaultWriteWait});
+
+  final FirebaseFirestore _db;
+  final Duration writeWait;
+
+  CollectionReference<Map<String, dynamic>> get _col =>
+      _db.collection(FirestorePaths.classes);
+
+  @override
+  Future<List<ClassSession>> fetchForDay(DateTime day) {
+    final from = DateTime(day.year, day.month, day.day);
+    return fetchRange(from, DateTime(day.year, day.month, day.day + 1));
+  }
+
+  @override
+  Future<List<ClassSession>> fetchRange(DateTime from, DateTime to) async {
+    final snap = await _col
+        .where('start', isGreaterThanOrEqualTo: Timestamp.fromDate(from))
+        .where('start', isLessThan: Timestamp.fromDate(to))
+        .get();
+    return [
+      for (final d in snap.docs) FirestoreMappers.classFromMap(d.id, d.data()),
+    ];
+  }
+
+  @override
+  Future<ClassSession?> fetchById(String id) async {
+    final snap = await _col.doc(id).get();
+    final data = snap.data();
+    return data == null ? null : FirestoreMappers.classFromMap(snap.id, data);
+  }
+
+  @override
+  Future<ClassSession> add(ClassSession session) async {
+    final ref = _col.doc();
+    final saved = session.copyWith(id: ref.id);
+    await writeOrQueue(ref.set(FirestoreMappers.classToMap(saved)), writeWait);
+    return saved;
+  }
+
+  @override
+  Future<ClassSession> update(ClassSession session) async {
+    final ref = _col.doc(session.id);
+    if (!(await ref.get()).exists) {
+      throw StateError('Class ${session.id} not found');
+    }
+    await writeOrQueue(ref.set(FirestoreMappers.classToMap(session)), writeWait);
+    return session;
+  }
+}
+
+// ---- Attendance ----
+
+class FirestoreAttendanceRepository implements AttendanceRepository {
+  FirestoreAttendanceRepository(this._db, {this.writeWait = defaultWriteWait});
+
+  final FirebaseFirestore _db;
+  final Duration writeWait;
+
+  CollectionReference<Map<String, dynamic>> _col(String classId) => _db
+      .collection(FirestorePaths.classes)
+      .doc(classId)
+      .collection(FirestorePaths.attendance);
+
+  @override
+  Future<List<AttendanceRecord>> fetchForClass(String classId) async {
+    final snap = await _col(classId).get();
+    return [
+      for (final d in snap.docs)
+        FirestoreMappers.attendanceFromMap(classId, d.id, d.data()),
+    ];
+  }
+
+  @override
+  Future<Map<String, List<AttendanceRecord>>> fetchForClasses(
+      Iterable<String> classIds) async {
+    final ids = classIds.toSet().toList();
+    final lists = await Future.wait(ids.map(fetchForClass));
+    return {
+      for (var i = 0; i < ids.length; i++)
+        if (lists[i].isNotEmpty) ids[i]: lists[i],
+    };
+  }
+
+  /// FR-08: one document per student (the document id is the student id),
+  /// so saving again overwrites instead of adding a second record.
+  /// Records are never deleted (the rules keep attendance history).
+  @override
+  Future<List<AttendanceRecord>> saveForClass(
+      String classId, List<AttendanceRecord> records) async {
+    var cleaned = <AttendanceRecord>[];
+    for (final r in records) {
+      if (r.classId != classId) {
+        throw ArgumentError('Record for ${r.classId} saved under $classId');
+      }
+      cleaned = AttendanceRecord.upsert(cleaned, r);
+    }
+    final batch = _db.batch();
+    for (final r in cleaned) {
+      batch.set(_col(classId).doc(r.studentId),
+          FirestoreMappers.attendanceToMap(r));
+    }
+    await writeOrQueue(batch.commit(), writeWait);
+    return List.unmodifiable(cleaned);
+  }
+}
+
+// ---- Payments ----
+
+class FirestorePaymentRepository implements PaymentRepository {
+  FirestorePaymentRepository(this._db, {this.writeWait = defaultWriteWait});
+
+  final FirebaseFirestore _db;
+  final Duration writeWait;
+
+  CollectionReference<Map<String, dynamic>> get _col =>
+      _db.collection(FirestorePaths.payments);
+
+  List<Payment> _list(QuerySnapshot<Map<String, dynamic>> snap) => [
+        for (final d in snap.docs)
+          FirestoreMappers.paymentFromMap(d.id, d.data()),
+      ];
+
+  @override
+  Future<List<Payment>> fetchForMonth(int year, int month) async =>
+      _list(await _col
+          .where('year', isEqualTo: year)
+          .where('month', isEqualTo: month)
+          .get());
+
+  @override
+  Future<List<Payment>> fetchForStudent(String studentId) async =>
+      _list(await _col.where('studentId', isEqualTo: studentId).get());
+
+  @override
+  Future<Payment?> fetchById(String id) async {
+    final snap = await _col.doc(id).get();
+    final data = snap.data();
+    return data == null ? null : FirestoreMappers.paymentFromMap(snap.id, data);
+  }
+
+  @override
+  Future<Payment> add(Payment payment) async {
+    final ref = _col.doc();
+    final saved = payment.copyWith(id: ref.id);
+    await writeOrQueue(ref.set(FirestoreMappers.paymentToMap(saved)), writeWait);
+    return saved;
+  }
+
+  @override
+  Future<Payment> update(Payment payment) async {
+    final ref = _col.doc(payment.id);
+    if (!(await ref.get()).exists) {
+      throw StateError('Payment ${payment.id} not found');
+    }
+    await writeOrQueue(ref.set(FirestoreMappers.paymentToMap(payment)), writeWait);
+    return payment;
+  }
+
+  @override
+  Future<void> delete(String id) => writeOrQueue(_col.doc(id).delete(), writeWait);
+}

@@ -2,7 +2,7 @@ import '../models/class_session.dart';
 import '../models/enums.dart';
 
 /// Screens and providers depend only on this interface.
-/// A Firestore version will replace [MockClassRepository] later.
+/// The Firestore version (lib/data/firestore) replaces [MockClassRepository] later.
 abstract class ClassRepository {
   /// Classes that start on the same calendar day as [day].
   Future<List<ClassSession>> fetchForDay(DateTime day);
@@ -26,7 +26,7 @@ class MockClassRepository implements ClassRepository {
   MockClassRepository({
     this.delay = const Duration(milliseconds: 400),
     List<ClassSession>? seed,
-  }) : _classes = [...(seed ?? _seedClasses(DateTime.now()))];
+  }) : _classes = [...(seed ?? sampleClasses(DateTime.now()))];
 
   /// Fake network delay so loading states are visible.
   final Duration delay;
@@ -75,7 +75,7 @@ class MockClassRepository implements ClassRepository {
   }
 }
 
-List<ClassSession> _seedClasses(DateTime now) {
+List<ClassSession> sampleClasses(DateTime now) {
   DateTime at(int dayOffset, int hour, int minute) =>
       DateTime(now.year, now.month, now.day + dayOffset, hour, minute);
 

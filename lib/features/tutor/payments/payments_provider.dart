@@ -91,6 +91,13 @@ class PaymentsProvider extends ChangeNotifier {
     load();
   }
 
+  /// After data changed outside this provider (e.g. sample data loaded):
+  /// reloads the tab and tells Home to reload too.
+  Future<void> refreshAll() async {
+    _revision++;
+    await load();
+  }
+
   Future<void> ensureLoaded() async {
     if (monthLoaded || _loading) return;
     await load();

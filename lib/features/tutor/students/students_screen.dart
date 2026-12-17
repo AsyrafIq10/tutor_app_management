@@ -7,7 +7,10 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/initials_avatar.dart';
 import '../../../core/widgets/status_chip.dart';
+import '../../../data/sample_data.dart';
 import '../../../models/student.dart';
+import '../payments/payments_provider.dart';
+import '../schedule/schedule_provider.dart';
 import 'students_provider.dart';
 
 class StudentsScreen extends StatefulWidget {
@@ -37,6 +40,64 @@ class _StudentsScreenState extends State<StudentsScreen> {
   }
 
   void _addStudent() => context.push(TutorRoutes.addStudent);
+
+  bool _loadingSample = false;
+
+  /// Only the real (Firestore) app offers sample data; tests and the
+  /// mock app do not register it.
+  SampleDataService? get _sampleData {
+    try {
+      return context.read<SampleDataService?>();
+    } on ProviderNotFoundException {
+      return null;
+    }
+  }
+
+  Future<void> _loadSampleData() async {
+    final sample = _sampleData;
+    if (sample == null) return;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Load sample data?'),
+        content: const Text(
+          'Adds 8 sample students with classes, attendance and payments, '
+          'so you can try the app. Use it only on a test account.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Load'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final students = context.read<StudentsProvider>();
+    final schedule = context.read<ScheduleProvider>();
+    final payments = context.read<PaymentsProvider>();
+    setState(() => _loadingSample = true);
+    try {
+      await sample.load();
+      await Future.wait([
+        students.load(),
+        schedule.load(),
+        payments.refreshAll(),
+      ]);
+      messenger.showSnackBar(
+          const SnackBar(content: Text('Sample data loaded')));
+    } catch (_) {
+      messenger.showSnackBar(const SnackBar(
+          content: Text('Could not load sample data. Please try again.')));
+    } finally {
+      if (mounted) setState(() => _loadingSample = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -105,12 +166,30 @@ class _StudentsScreenState extends State<StudentsScreen> {
       );
     }
     if (students.isEmpty) {
-      return EmptyState(
-        icon: Icons.people_outline,
-        title: 'No students yet',
-        message: 'Add your first student to get started.',
-        actionLabel: 'Add student',
-        onAction: _addStudent,
+      return Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          EmptyState(
+            compact: true,
+            icon: Icons.people_outline,
+            title: 'No students yet',
+            message: 'Add your first student to get started.',
+            actionLabel: 'Add student',
+            onAction: _addStudent,
+          ),
+          if (_sampleData != null)
+            TextButton.icon(
+              onPressed: _loadingSample ? null : _loadSampleData,
+              icon: _loadingSample
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.dataset_outlined),
+              label: const Text('Load sample data'),
+            ),
+        ],
       );
     }
     final list = students.visible;
