@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../features/auth/auth_provider.dart';
 import '../../features/auth/login_screen.dart';
 import '../../features/student/student_home_screen.dart';
+import '../../features/tutor/attendance/attendance_screen.dart';
 import '../../features/tutor/home/tutor_home_screen.dart';
 import '../../features/tutor/schedule/class_form_screen.dart';
 import '../../features/tutor/schedule/schedule_screen.dart';
@@ -25,6 +26,8 @@ class TutorRoutes {
   static String student(String id) => '/tutor/student/$id';
   static const addClass = '/tutor/class/new';
   static String editClass(String id) => '/tutor/class/$id';
+  static String attendance(String classId) =>
+      '/tutor/class/$classId/attendance';
 
   /// New class on [day], e.g. /tutor/class/new?date=2026-12-17.
   static String addClassOn(DateTime day) =>
@@ -76,6 +79,11 @@ GoRouter createRouter(AuthProvider auth) {
           initialDate:
               DateTime.tryParse(state.uri.queryParameters['date'] ?? ''),
         ),
+      ),
+      GoRoute(
+        path: '/tutor/class/:id/attendance',
+        builder: (_, state) =>
+            AttendanceScreen(classId: state.pathParameters['id']!),
       ),
       GoRoute(
         path: '/tutor/class/:id',

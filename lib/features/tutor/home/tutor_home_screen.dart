@@ -10,6 +10,7 @@ import '../../../core/widgets/empty_state.dart';
 import '../../../data/class_repository.dart';
 import '../../../data/payment_repository.dart';
 import '../../auth/auth_provider.dart';
+import '../attendance/attendance_provider.dart';
 import '../schedule/class_card.dart';
 import '../schedule/schedule_provider.dart';
 import '../students/students_provider.dart';
@@ -172,6 +173,9 @@ class _HomeViewState extends State<_HomeView> {
         ),
       ];
     }
+    final attendance = context.read<AttendanceProvider>();
+    final ids = [for (final c in home.todayClasses) c.id];
+    Future.microtask(() => attendance.loadForClasses(ids));
     return [
       for (final c in home.todayClasses)
         Padding(
@@ -179,6 +183,7 @@ class _HomeViewState extends State<_HomeView> {
           child: ClassCard(
             session: c,
             onTap: () => context.push(TutorRoutes.editClass(c.id)),
+            onAttendance: () => context.push(TutorRoutes.attendance(c.id)),
           ),
         ),
     ];

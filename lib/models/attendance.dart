@@ -41,3 +41,36 @@ class AttendanceRecord {
         record,
       ];
 }
+
+/// Counts for one class, shown on the class card.
+class AttendanceSummary {
+  const AttendanceSummary({
+    required this.present,
+    required this.late,
+    required this.absent,
+  });
+
+  factory AttendanceSummary.of(Iterable<AttendanceRecord> records) {
+    var present = 0, late = 0, absent = 0;
+    for (final r in records) {
+      switch (r.status) {
+        case AttendanceStatus.present:
+          present++;
+        case AttendanceStatus.late:
+          late++;
+        case AttendanceStatus.absent:
+          absent++;
+      }
+    }
+    return AttendanceSummary(present: present, late: late, absent: absent);
+  }
+
+  final int present;
+  final int late;
+  final int absent;
+
+  int get total => present + late + absent;
+
+  /// FR-08: at least one student needs a follow-up.
+  bool get needsFollowUp => absent > 0;
+}
