@@ -1,0 +1,14 @@
+{
+  "name": "tutoriq-firestore-rules-tests",
+  "private": true,
+  "description": "Unit tests for firestore.rules (STD TC-NF-02). Run with: npm run rules",
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "rules": "firebase emulators:exec -c emulator.json --only firestore --project demo-tutoriq \"node --test\""
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^6.0.0",
+    "firebase": "^13.5.1"
+  }
+}

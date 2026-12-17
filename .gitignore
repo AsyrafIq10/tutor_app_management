@@ -53,3 +53,7 @@ lib/firebase_options.dart
 android/app/google-services.json
 ios/Runner/GoogleService-Info.plist
 firebase.json
+
+# Firestore rules tests (Node)
+firestore-tests/node_modules/
+firestore-debug.log
