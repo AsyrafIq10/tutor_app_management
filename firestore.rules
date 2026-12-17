@@ -18,7 +18,7 @@ rules_version = '2';
 //   students/{studentId}                 name, monthlyFee, dueDay, ...
 //   classes/{classId}                    studentIds, start, end, ...
 //   classes/{classId}/attendance/{studentId}   status
-//   payments/{paymentId}                 studentId, amount, year, month
+//   payments/{paymentId}                 studentId, amount, year, month, method
 //   progress/{entryId}                   studentId, note (append-only)
 //   materials/{materialId}               studentIds, ...
 service cloud.firestore {
@@ -104,11 +104,13 @@ service cloud.firestore {
     // ---- Payments (FR-10 to FR-12) ----
     match /payments/{paymentId} {
       allow read: if isTutor() || isStudentWithId(resource.data.studentId);
-      // FR-10: the amount must be more than 0.
+      // FR-10: the amount must be more than 0 and the method cash or QR.
+      // The tutor may edit or delete a payment to fix a mistake.
       allow create, update: if isTutor()
           && request.resource.data.amount is number
-          && request.resource.data.amount > 0;
-      allow delete: if false;
+          && request.resource.data.amount > 0
+          && request.resource.data.method in ['cash', 'qr'];
+      allow delete: if isTutor();
     }
 
     // ---- Progress notes (FR-15, FR-16): append-only ----
