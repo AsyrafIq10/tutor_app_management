@@ -1,0 +1,129 @@
+rules_version = '2';
+
+// TutorIQ Firestore security rules (NFR-03, STD TC-NF-02).
+//
+// Roles live in users/{uid}.role: "Tutor" or "Student". A student's users
+// document also has studentId, the id of their students/{studentId} record.
+//
+// - The tutor can read everything and write business data.
+// - A student can read only their own data (read-only role).
+// - Nobody can create or change a users document from the app, so nobody
+//   can give themselves a role. Accounts are created by the tutor through
+//   a Cloud Function (FR-02) or in the Firebase Console; both use the
+//   Admin SDK, which these rules do not limit.
+// - Anything not listed here is denied.
+//
+// Planned collections (the app still uses mock data for most of them):
+//   users/{uid}                          role, name, email, studentId?
+//   students/{studentId}                 name, monthlyFee, dueDay, ...
+//   classes/{classId}                    studentIds, start, end, ...
+//   classes/{classId}/attendance/{studentId}   status
+//   payments/{paymentId}                 studentId, amount, year, month
+//   progress/{entryId}                   studentId, note (append-only)
+//   materials/{materialId}               studentIds, ...
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function profilePath() {
+      return /databases/$(database)/documents/users/$(request.auth.uid);
+    }
+
+    function hasProfile() {
+      return signedIn() && exists(profilePath());
+    }
+
+    function me() {
+      return get(profilePath()).data;
+    }
+
+    function isTutor() {
+      return hasProfile() && me().role == 'Tutor';
+    }
+
+    function isStudent() {
+      return hasProfile() && me().role == 'Student';
+    }
+
+    function myStudentId() {
+      return me().get('studentId', '');
+    }
+
+    // True when the signed-in user is the student with this id.
+    function isStudentWithId(studentId) {
+      return isStudent() && myStudentId() != '' && myStudentId() == studentId;
+    }
+
+    // True when the signed-in student is in this list of student ids.
+    function isStudentIn(studentIds) {
+      return isStudent() && myStudentId() != '' && myStudentId() in studentIds;
+    }
+
+    function validStudent(data) {
+      return data.name is string && data.name.trim().size() > 0
+          && data.monthlyFee is number && data.monthlyFee > 0
+          && data.dueDay is int && data.dueDay >= 1 && data.dueDay <= 28;
+    }
+
+    // ---- Accounts and roles ----
+    match /users/{uid} {
+      allow read: if (signedIn() && request.auth.uid == uid) || isTutor();
+      // No app writes: roles can only be set with the Admin SDK.
+      allow write: if false;
+    }
+
+    // ---- Students (FR-03 to FR-05) ----
+    match /students/{studentId} {
+      allow read: if isTutor() || isStudentWithId(studentId);
+      allow create, update: if isTutor() && validStudent(request.resource.data);
+      // BR-10: history is kept. Deactivate (isActive = false) instead.
+      allow delete: if false;
+    }
+
+    // ---- Classes (FR-06 to FR-09, FR-18) ----
+    match /classes/{classId} {
+      allow read: if isTutor() || isStudentIn(resource.data.studentIds);
+      // FR-06: the end time must be after the start time.
+      allow create, update: if isTutor()
+          && request.resource.data.end > request.resource.data.start;
+      // Cancel the class (isCancelled = true) instead of deleting it.
+      allow delete: if false;
+
+      // ---- Attendance (FR-08): one document per student ----
+      match /attendance/{studentId} {
+        allow read: if isTutor() || isStudentWithId(studentId);
+        allow create, update: if isTutor()
+            && request.resource.data.status in ['present', 'late', 'absent'];
+        allow delete: if false;
+      }
+    }
+
+    // ---- Payments (FR-10 to FR-12) ----
+    match /payments/{paymentId} {
+      allow read: if isTutor() || isStudentWithId(resource.data.studentId);
+      // FR-10: the amount must be more than 0.
+      allow create, update: if isTutor()
+          && request.resource.data.amount is number
+          && request.resource.data.amount > 0;
+      allow delete: if false;
+    }
+
+    // ---- Progress notes (FR-15, FR-16): append-only ----
+    match /progress/{entryId} {
+      allow read: if isTutor() || isStudentWithId(resource.data.studentId);
+      allow create: if isTutor()
+          && request.resource.data.note is string
+          && request.resource.data.note.trim().size() > 0;
+      allow update, delete: if false;
+    }
+
+    // ---- Learning materials (FR-13, FR-14, TC-52) ----
+    match /materials/{materialId} {
+      allow read: if isTutor() || isStudentIn(resource.data.studentIds);
+      allow create, update, delete: if isTutor();
+    }
+  }
+}
