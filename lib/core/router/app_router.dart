@@ -6,6 +6,8 @@ import '../../features/auth/login_screen.dart';
 import '../../features/student/student_home_screen.dart';
 import '../../features/tutor/attendance/attendance_screen.dart';
 import '../../features/tutor/home/tutor_home_screen.dart';
+import '../../features/tutor/payments/payment_form_screen.dart';
+import '../../features/tutor/payments/payments_screen.dart';
 import '../../features/tutor/schedule/class_form_screen.dart';
 import '../../features/tutor/schedule/schedule_screen.dart';
 import '../../features/tutor/students/add_student_screen.dart';
@@ -13,6 +15,7 @@ import '../../features/tutor/students/student_profile_screen.dart';
 import '../../features/tutor/students/students_screen.dart';
 import '../../features/tutor/tutor_shell.dart';
 import '../../models/app_user.dart';
+import '../../models/payment.dart';
 import '../widgets/coming_soon.dart';
 
 /// Paths used by the tutor area, so screens don't repeat string literals.
@@ -28,6 +31,19 @@ class TutorRoutes {
   static String editClass(String id) => '/tutor/class/$id';
   static String attendance(String classId) =>
       '/tutor/class/$classId/attendance';
+
+  static const _newPayment = '/tutor/payment/new';
+  static String editPayment(String id) => '/tutor/payment/$id';
+
+  /// Record payment, optionally for one student and fee month,
+  /// e.g. /tutor/payment/new?student=s1&month=2026-12.
+  static String recordPayment({String? studentId, FeeMonth? month}) {
+    final query = [
+      if (studentId != null) 'student=$studentId',
+      if (month != null) 'month=$month',
+    ];
+    return query.isEmpty ? _newPayment : '$_newPayment?${query.join('&')}';
+  }
 
   /// New class on [day], e.g. /tutor/class/new?date=2026-12-17.
   static String addClassOn(DateTime day) =>
@@ -90,6 +106,19 @@ GoRouter createRouter(AuthProvider auth) {
         builder: (_, state) =>
             ClassFormScreen(classId: state.pathParameters['id']!),
       ),
+      // Must come before /tutor/payment/:id so "new" is not read as an id.
+      GoRoute(
+        path: TutorRoutes._newPayment,
+        builder: (_, state) => PaymentFormScreen(
+          studentId: state.uri.queryParameters['student'],
+          month: _parseMonth(state.uri.queryParameters['month']),
+        ),
+      ),
+      GoRoute(
+        path: '/tutor/payment/:id',
+        builder: (_, state) =>
+            PaymentFormScreen(paymentId: state.pathParameters['id']!),
+      ),
       GoRoute(
         path: '/tutor/student/:id',
         builder: (_, state) =>
@@ -123,10 +152,7 @@ GoRouter createRouter(AuthProvider auth) {
           StatefulShellBranch(routes: [
             GoRoute(
               path: TutorRoutes.payments,
-              builder: (_, _) => const ComingSoonScreen(
-                title: 'Payments',
-                icon: Icons.payments_outlined,
-              ),
+              builder: (_, _) => const PaymentsScreen(),
             ),
           ]),
           StatefulShellBranch(routes: [
@@ -142,6 +168,16 @@ GoRouter createRouter(AuthProvider auth) {
       ),
     ],
   );
+}
+
+/// Reads "2026-12" from a link; null if missing or wrong.
+FeeMonth? _parseMonth(String? value) {
+  final parts = (value ?? '').split('-');
+  if (parts.length != 2) return null;
+  final year = int.tryParse(parts[0]);
+  final month = int.tryParse(parts[1]);
+  if (year == null || month == null || month < 1 || month > 12) return null;
+  return FeeMonth(year, month);
 }
 
 class _SplashScreen extends StatelessWidget {

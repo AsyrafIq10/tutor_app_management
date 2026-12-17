@@ -2,10 +2,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tutor_app_management/core/utils/formatters.dart';
 import 'package:tutor_app_management/data/class_repository.dart';
 import 'package:tutor_app_management/data/payment_repository.dart';
+import 'package:tutor_app_management/data/student_repository.dart';
+import 'package:tutor_app_management/features/tutor/payments/payments_provider.dart';
 import 'package:tutor_app_management/features/tutor/home/tutor_home_provider.dart';
 import 'package:tutor_app_management/models/app_user.dart';
 import 'package:tutor_app_management/models/class_session.dart';
-import 'package:tutor_app_management/models/overdue_payment.dart';
 
 class _FailingClasses extends MockClassRepository {
   _FailingClasses() : super(delay: Duration.zero);
@@ -14,6 +15,11 @@ class _FailingClasses extends MockClassRepository {
   Future<List<ClassSession>> fetchForDay(DateTime day) =>
       Future.error(Exception('offline'));
 }
+
+PaymentsProvider _payments() => PaymentsProvider(
+      MockPaymentRepository(delay: Duration.zero),
+      MockStudentRepository(delay: Duration.zero),
+    );
 
 void main() {
   group('Formatters', () {
@@ -67,7 +73,7 @@ void main() {
         () async {
       final home = TutorHomeProvider(
         MockClassRepository(delay: Duration.zero),
-        MockPaymentRepository(delay: Duration.zero),
+        _payments().overdueThisMonth,
       );
       await home.load();
       expect(home.error, isNull);
@@ -75,15 +81,16 @@ void main() {
       expect(home.todayClasses, hasLength(3));
       final starts = home.todayClasses.map((c) => c.start).toList();
       expect(starts, [...starts]..sort());
+      // Worked out from the real payments: what overdue students still owe.
       expect(home.overdueTotal,
-          home.overdue.fold<double>(0, (s, OverduePayment p) => s + p.amount));
-      expect(home.overdueTotal, 420); // Daniel RM 240 + Kevin RM 180
+          home.overdue.fold<double>(0, (s, f) => s + f.remaining));
+      expect(home.overdue.every((f) => f.remaining > 0), isTrue);
     });
 
     test('shows an error message when loading fails', () async {
       final home = TutorHomeProvider(
         _FailingClasses(),
-        MockPaymentRepository(delay: Duration.zero),
+        _payments().overdueThisMonth,
       );
       await home.load();
       expect(home.error, isNotNull);

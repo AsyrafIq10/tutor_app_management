@@ -8,9 +8,11 @@ import '../../../core/widgets/coming_soon.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/initials_avatar.dart';
 import '../../../core/widgets/status_chip.dart';
+import '../payments/payment_history.dart';
 import 'students_provider.dart';
 
-/// Basic student profile. Tabs (classes, payments, progress) come later.
+/// Student profile with payment history (FR-11).
+/// Classes and progress come later.
 class StudentProfileScreen extends StatefulWidget {
   const StudentProfileScreen({super.key, required this.studentId});
 
@@ -103,8 +105,10 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
             ),
           ],
           const SizedBox(height: 20),
+          PaymentHistory(student: student),
+          const SizedBox(height: 12),
           Text(
-            'Classes, payments and progress will show here later.',
+            'Classes and progress will show here later.',
             textAlign: TextAlign.center,
             style: text.bodySmall?.copyWith(color: AppColors.textMuted),
           ),
