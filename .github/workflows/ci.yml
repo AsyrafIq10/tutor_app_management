@@ -69,6 +69,37 @@ jobs:
           path: coverage/
           if-no-files-found: ignore
 
+  rules:
+    name: Firestore rules tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: firestore-tests
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: firestore-tests/package-lock.json
+
+      # The Firestore emulator needs Java 21 or newer.
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install packages
+        run: npm ci
+
+      - name: Run rules tests on the emulator (TC-NF-02)
+        run: >-
+          npx --yes firebase-tools@15 emulators:exec
+          -c emulator.json --only firestore --project demo-tutoriq
+          "node --test"
+
   secrets:
     name: Secret scan
     runs-on: ubuntu-latest
