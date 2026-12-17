@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -7,7 +8,9 @@ import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
 import 'data/attendance_repository.dart';
 import 'data/class_repository.dart';
+import 'data/firestore/firestore_repositories.dart';
 import 'data/payment_repository.dart';
+import 'data/sample_data.dart';
 import 'data/student_repository.dart';
 import 'features/auth/auth_provider.dart';
 import 'features/tutor/attendance/attendance_provider.dart';
@@ -17,22 +20,45 @@ import 'features/tutor/students/students_provider.dart';
 import 'firebase_options.dart'; // created by `flutterfire configure`
 import 'services/auth_service.dart';
 
+/// Run with `--dart-define=MOCK_DATA=true` to use the in-memory sample
+/// data instead of Firestore (handy for trying screens; nothing is saved).
+const useMockData = bool.fromEnvironment('MOCK_DATA');
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  final db = FirebaseFirestore.instance;
   runApp(
     MultiProvider(
       providers: [
         ChangeNotifierProvider(
           create: (_) => AuthProvider(AuthService())..init(),
         ),
-        // Repositories: swap the Mock* classes for Firestore versions later.
-        // Screens only know the interfaces, so they do not change.
-        Provider<StudentRepository>(create: (_) => MockStudentRepository()),
-        Provider<ClassRepository>(create: (_) => MockClassRepository()),
-        Provider<PaymentRepository>(create: (_) => MockPaymentRepository()),
+        // Repositories: Firestore (real, saved data) or the in-memory
+        // mocks. Screens only know the interfaces, so they do not change.
+        Provider<StudentRepository>(
+          create: (_) => useMockData
+              ? MockStudentRepository()
+              : FirestoreStudentRepository(db),
+        ),
+        Provider<ClassRepository>(
+          create: (_) => useMockData
+              ? MockClassRepository()
+              : FirestoreClassRepository(db),
+        ),
+        Provider<PaymentRepository>(
+          create: (_) => useMockData
+              ? MockPaymentRepository()
+              : FirestorePaymentRepository(db),
+        ),
         Provider<AttendanceRepository>(
-          create: (_) => MockAttendanceRepository(),
+          create: (_) => useMockData
+              ? MockAttendanceRepository()
+              : FirestoreAttendanceRepository(db),
+        ),
+        // "Load sample data" on an empty Students tab (Firestore only).
+        Provider<SampleDataService?>.value(
+          value: useMockData ? null : FirestoreSampleData(db),
         ),
         ChangeNotifierProvider(
           create: (context) =>

@@ -2,7 +2,7 @@ import '../models/enums.dart';
 import '../models/student.dart';
 
 /// Screens and providers depend only on this interface.
-/// A Firestore version will replace [MockStudentRepository] later.
+/// The Firestore version (lib/data/firestore) replaces [MockStudentRepository] later.
 abstract class StudentRepository {
   Future<List<Student>> fetchAll();
 
@@ -15,7 +15,7 @@ class MockStudentRepository implements StudentRepository {
   MockStudentRepository({
     this.delay = const Duration(milliseconds: 400),
     List<Student>? seed,
-  }) : _students = [...(seed ?? _seedStudents())];
+  }) : _students = [...(seed ?? sampleStudents())];
 
   /// Fake network delay so loading states are visible.
   final Duration delay;
@@ -37,7 +37,7 @@ class MockStudentRepository implements StudentRepository {
   }
 }
 
-List<Student> _seedStudents() {
+List<Student> sampleStudents() {
   final created = DateTime(2026, 9, 1);
   Student s(
     String id,
