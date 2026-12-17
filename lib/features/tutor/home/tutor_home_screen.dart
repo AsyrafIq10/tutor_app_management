@@ -8,9 +8,9 @@ import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/coming_soon.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../data/class_repository.dart';
-import '../../../data/payment_repository.dart';
 import '../../auth/auth_provider.dart';
 import '../attendance/attendance_provider.dart';
+import '../payments/payments_provider.dart';
 import '../schedule/class_card.dart';
 import '../schedule/schedule_provider.dart';
 import '../students/students_provider.dart';
@@ -24,7 +24,7 @@ class TutorHomeScreen extends StatelessWidget {
     return ChangeNotifierProvider(
       create: (context) => TutorHomeProvider(
         context.read<ClassRepository>(),
-        context.read<PaymentRepository>(),
+        context.read<PaymentsProvider>().overdueThisMonth,
       )..load(),
       child: const _HomeView(),
     );
@@ -40,7 +40,9 @@ class _HomeView extends StatefulWidget {
 
 class _HomeViewState extends State<_HomeView> {
   late final ScheduleProvider _schedule;
+  late final PaymentsProvider _payments;
   late int _seenRevision;
+  late int _seenPaymentRevision;
 
   @override
   void initState() {
@@ -49,6 +51,10 @@ class _HomeViewState extends State<_HomeView> {
     _schedule = context.read<ScheduleProvider>();
     _seenRevision = _schedule.revision;
     _schedule.addListener(_onScheduleChanged);
+    // Reload the overdue card after a payment is saved or deleted.
+    _payments = context.read<PaymentsProvider>();
+    _seenPaymentRevision = _payments.revision;
+    _payments.addListener(_onPaymentsChanged);
     // Needed for the avatars on class cards.
     // Start loading after this build, not during it.
     Future.microtask(context.read<StudentsProvider>().ensureLoaded);
@@ -60,9 +66,16 @@ class _HomeViewState extends State<_HomeView> {
     context.read<TutorHomeProvider>().load();
   }
 
+  void _onPaymentsChanged() {
+    if (_payments.revision == _seenPaymentRevision) return;
+    _seenPaymentRevision = _payments.revision;
+    context.read<TutorHomeProvider>().load();
+  }
+
   @override
   void dispose() {
     _schedule.removeListener(_onScheduleChanged);
+    _payments.removeListener(_onPaymentsChanged);
     super.dispose();
   }
 
@@ -244,7 +257,9 @@ class _OverdueCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    hasOverdue ? 'Overdue payments' : 'No overdue payments',
+                    hasOverdue
+                        ? 'Overdue this month'
+                        : 'No overdue payments this month',
                     style: text.titleSmall?.copyWith(
                       fontWeight: FontWeight.w600,
                       color: AppColors.textDark,
@@ -290,7 +305,7 @@ class _QuickActions extends StatelessWidget {
       (
         Icons.receipt_long_outlined,
         'Record payment',
-        () => showComingSoon(context, 'Record payment'),
+        () => context.push(TutorRoutes.recordPayment()),
       ),
       (
         Icons.smart_toy_outlined,

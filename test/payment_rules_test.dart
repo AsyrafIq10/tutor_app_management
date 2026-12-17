@@ -1,27 +1,52 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tutor_app_management/core/utils/validators.dart';
+import 'package:tutor_app_management/models/enums.dart';
 import 'package:tutor_app_management/models/payment.dart';
+import 'package:tutor_app_management/models/student.dart';
 
-Payment _pay(String student, int month,
-        {int day = 5, int hour = 9, bool deposit = false}) =>
+final _due = DateTime(2026, 12, 10);
+
+PaymentStatus _status(double paid, DateTime today, {double fee = 180}) =>
+    Payment.statusFor(fee: fee, paid: paid, dueDate: _due, today: today);
+
+Student _student({
+  double fee = 180,
+  bool active = true,
+  DateTime? joined,
+}) =>
+    Student(
+      id: 's1',
+      name: 'Aisyah Rahman',
+      phone: '017-889 1023',
+      ageGroup: AgeGroup.child,
+      level: 'Beginner',
+      classType: ClassType.group,
+      monthlyFee: fee,
+      dueDay: 10,
+      createdAt: joined ?? DateTime(2026, 9, 15),
+      isActive: active,
+    );
+
+Payment _pay(double amount,
+        {String id = 'p1', int month = 12, int hour = 9, bool deposit = false}) =>
     Payment(
-      id: '$student-$month-$day-$hour',
-      studentId: student,
+      id: id,
+      studentId: 's1',
       year: 2026,
       month: month,
-      amount: 150,
-      paidAt: DateTime(2026, month, day, hour),
+      amount: amount,
+      paidOn: DateTime(2026, month, 3),
+      recordedAt: DateTime(2026, month, 3, hour),
+      method: PaymentMethod.cash,
       isDeposit: deposit,
     );
 
-PaymentStatus _status(List<Payment> payments, DateTime today) =>
-    Payment.statusFor(
-      payments: payments,
-      studentId: 's1',
+MonthFee _fee(List<Payment> payments, {DateTime? today}) => MonthFee.of(
+      student: _student(),
+      allPayments: payments,
       year: 2026,
       month: 12,
-      dueDay: 10,
-      today: today,
+      today: today ?? DateTime(2026, 12, 5),
     );
 
 void main() {
@@ -39,63 +64,141 @@ void main() {
       expect(Validators.paymentAmount('-5'), isNotNull);
       expect(Validators.paymentAmount('1.005'), isNotNull);
     });
-  });
 
-  group('FR-10 duplicate month', () {
-    final existing = [_pay('s1', 12)];
-
-    test('TC-48 same student in the same month is "Already paid"', () {
+    test('TC-48 a fully paid month is "Already paid"', () {
       expect(
-        Payment.isDuplicate(existing, studentId: 's1', year: 2026, month: 12),
-        isTrue,
+        Payment.validateAmount(amount: 180, remaining: 0, isDeposit: false),
+        'Already paid',
       );
     });
 
-    test('another month or another student is not a duplicate', () {
+    test('more than the remaining fee is refused', () {
       expect(
-        Payment.isDuplicate(existing, studentId: 's1', year: 2026, month: 11),
-        isFalse,
-      );
-      expect(
-        Payment.isDuplicate(existing, studentId: 's2', year: 2026, month: 12),
-        isFalse,
+        Payment.validateAmount(amount: 100, remaining: 80, isDeposit: false),
+        'Amount is more than the remaining RM 80.00',
       );
     });
 
-    test('a deposit does not count as the month fee', () {
+    test('a deposit must be less than the remaining fee', () {
       expect(
-        Payment.isDuplicate([_pay('s1', 12, deposit: true)],
-            studentId: 's1', year: 2026, month: 12),
-        isFalse,
+        Payment.validateAmount(amount: 80, remaining: 80, isDeposit: true),
+        isNotNull,
+      );
+      expect(
+        Payment.validateAmount(amount: 79.99, remaining: 80, isDeposit: true),
+        isNull,
       );
     });
 
-    test('payments are listed in the order they were made', () {
-      final ordered = Payment.byPaidOrder([
-        _pay('s2', 12, day: 7),
-        _pay('s1', 12, day: 3),
-        _pay('s3', 12, day: 3, hour: 8),
-      ]);
-      expect(ordered.map((p) => p.studentId), ['s3', 's1', 's2']);
+    test('paying exactly the remaining fee is accepted', () {
+      expect(
+        Payment.validateAmount(amount: 80, remaining: 80, isDeposit: false),
+        isNull,
+      );
     });
   });
 
-  group('FR-12 payment status (due day 10)', () {
-    test('TC-49 today equals the due date is "Unpaid", not overdue', () {
-      expect(_status([], DateTime(2026, 12, 10, 23, 59)), PaymentStatus.unpaid);
+  group('FR-12 payment status (fee RM 180, due 10 Dec)', () {
+    test('TC-19 (logic) paid = fee is "Paid"', () {
+      expect(_status(180, DateTime(2026, 12, 20)), PaymentStatus.paid);
     });
 
-    test('TC-20 unpaid after the due date is "Overdue"', () {
-      expect(_status([], DateTime(2026, 12, 11)), PaymentStatus.overdue);
+    test('TC-57 0 < paid < fee before the due date is "Deposit"', () {
+      expect(_status(100, DateTime(2026, 12, 5)), PaymentStatus.deposit);
+      expect(_status(0.01, DateTime(2026, 12, 5)), PaymentStatus.deposit);
     });
 
-    test('TC-19 (logic) current month paid is "Paid"', () {
-      expect(_status([_pay('s1', 12)], DateTime(2026, 12, 20)),
+    test('paid = 0 before the due date is "Unpaid"', () {
+      expect(_status(0, DateTime(2026, 12, 1)), PaymentStatus.unpaid);
+    });
+
+    test('TC-49 today equals the due date is not overdue yet', () {
+      expect(_status(0, DateTime(2026, 12, 10, 23, 59)), PaymentStatus.unpaid);
+      expect(_status(100, DateTime(2026, 12, 10, 23, 59)),
+          PaymentStatus.deposit);
+    });
+
+    test('TC-20 paid < fee after the due date is "Overdue" (even a deposit)',
+        () {
+      expect(_status(0, DateTime(2026, 12, 11)), PaymentStatus.overdue);
+      expect(_status(100, DateTime(2026, 12, 11)), PaymentStatus.overdue);
+    });
+
+    test('a paid month stays "Paid" after the due date', () {
+      expect(_status(180, DateTime(2027, 1, 20)), PaymentStatus.paid);
+    });
+
+    test('money is compared in cents (0.1 + 0.2 = 0.3)', () {
+      expect(_status(0.1 + 0.2, DateTime(2026, 12, 1), fee: 0.3),
           PaymentStatus.paid);
     });
+  });
 
-    test('before the due date is "Unpaid"', () {
-      expect(_status([], DateTime(2026, 12, 1)), PaymentStatus.unpaid);
+  group('MonthFee: payments in one month add up', () {
+    test('a deposit leaves the rest remaining', () {
+      final fee = _fee([_pay(100, deposit: true)]);
+      expect(fee.status, PaymentStatus.deposit);
+      expect(fee.paid, 100);
+      expect(fee.remaining, 80);
+    });
+
+    test('deposit + the rest = "Paid"', () {
+      final fee = _fee([
+        _pay(100, deposit: true),
+        _pay(80, id: 'p2', hour: 15),
+      ]);
+      expect(fee.status, PaymentStatus.paid);
+      expect(fee.remaining, 0);
+    });
+
+    test('payments of other months or students are ignored', () {
+      final fee = _fee([
+        _pay(180, month: 11),
+        _pay(180).copyWith(studentId: 's2'),
+      ]);
+      expect(fee.status, PaymentStatus.unpaid);
+      expect(fee.remaining, 180);
+    });
+
+    test('payments are listed in the order they were recorded', () {
+      final fee = _fee([
+        _pay(50, id: 'late', hour: 18, deposit: true),
+        _pay(40, id: 'early', hour: 8, deposit: true),
+      ]);
+      expect(fee.payments.map((p) => p.id), ['early', 'late']);
+    });
+
+    test('editing a payment: remaining leaves that payment out', () {
+      final deposit = _pay(100, deposit: true);
+      final fee = _fee([deposit, _pay(30, id: 'p2', deposit: true)]);
+      expect(fee.remaining, 50);
+      expect(fee.remainingWithout(deposit), 150);
+    });
+  });
+
+  group('FeeMonth', () {
+    test('payable months: from the join month to next month', () {
+      final months =
+          FeeMonth.payableFor(_student(), DateTime(2026, 12, 16));
+      expect(months.map((m) => m.toString()),
+          ['2026-09', '2026-10', '2026-11', '2026-12', '2027-01']);
+    });
+
+    test('months before joining and inactive students are not listed', () {
+      expect(FeeMonth.listsStudent(_student(), const FeeMonth(2026, 8)),
+          isFalse);
+      expect(FeeMonth.listsStudent(_student(), const FeeMonth(2026, 9)),
+          isTrue);
+      expect(
+          FeeMonth.listsStudent(
+              _student(active: false), const FeeMonth(2026, 12)),
+          isFalse);
+    });
+
+    test('next and previous cross the year', () {
+      expect(const FeeMonth(2026, 12).next(), const FeeMonth(2027, 1));
+      expect(const FeeMonth(2027, 1).previous(), const FeeMonth(2026, 12));
+      expect(const FeeMonth(2026, 11) < const FeeMonth(2026, 12), isTrue);
     });
   });
 }

@@ -63,8 +63,8 @@ beforeEach(async () => {
       put('classes/c1', { title: 'HSK 1', studentIds: ['s1'], start, end }),
       put('classes/c2', { title: 'HSK 3', studentIds: ['s2'], start, end }),
       put('classes/c1/attendance/s1', { status: 'present' }),
-      put('payments/p1', { studentId: 's1', amount: 150, year: 2026, month: 12 }),
-      put('payments/p2', { studentId: 's2', amount: 180, year: 2026, month: 12 }),
+      put('payments/p1', { studentId: 's1', amount: 150, year: 2026, month: 12, method: 'cash' }),
+      put('payments/p2', { studentId: 's2', amount: 180, year: 2026, month: 12, method: 'qr' }),
       put('progress/e1', { studentId: 's1', note: 'Tones improving' }),
       put('progress/e2', { studentId: 's2', note: 'Needs more practice' }),
       put('materials/m1', { title: 'HSK 1 notes', studentIds: ['s1'] }),
@@ -191,7 +191,9 @@ describe('A student can read their own data (read-only role)', () => {
     await assertFails(updateDoc(doc(db, 'classes/c1'), { title: 'Mine' }));
     await assertFails(setDoc(doc(db, 'classes/c1/attendance/s1'), { status: 'present' }));
     await assertFails(addDoc(collection(db, 'payments'),
-      { studentId: 's1', amount: 150, year: 2026, month: 11 }));
+      { studentId: 's1', amount: 150, year: 2026, month: 11, method: 'cash' }));
+    await assertFails(updateDoc(doc(db, 'payments/p1'), { amount: 1 }));
+    await assertFails(deleteDoc(doc(db, 'payments/p1')));
     await assertFails(addDoc(collection(db, 'progress'),
       { studentId: 's1', note: 'I did great' }));
     await assertFails(setDoc(doc(db, 'materials/m3'), { studentIds: ['s1'] }));
@@ -241,14 +243,28 @@ describe('The tutor manages business data within the rules', () => {
     await assertFails(setDoc(doc(db, 'classes/c1/attendance/s1'), { status: 'sick' }));
   });
 
-  test('FR-10 payment amount must be more than 0', async () => {
+  test('FR-10 payment amount must be more than 0, method cash or QR', async () => {
     const db = tutor();
     await assertSucceeds(addDoc(collection(db, 'payments'),
-      { studentId: 's1', amount: 0.01, year: 2026, month: 11 }));
+      { studentId: 's1', amount: 0.01, year: 2026, month: 11, method: 'cash' }));
+    await assertSucceeds(addDoc(collection(db, 'payments'),
+      { studentId: 's1', amount: 80, year: 2026, month: 11, method: 'qr' }));
     await assertFails(addDoc(collection(db, 'payments'),
-      { studentId: 's1', amount: 0, year: 2026, month: 10 }));
+      { studentId: 's1', amount: 0, year: 2026, month: 10, method: 'cash' }));
     await assertFails(addDoc(collection(db, 'payments'),
-      { studentId: 's1', amount: '150', year: 2026, month: 10 }));
+      { studentId: 's1', amount: '150', year: 2026, month: 10, method: 'cash' }));
+    await assertFails(addDoc(collection(db, 'payments'),
+      { studentId: 's1', amount: 150, year: 2026, month: 10, method: 'card' }));
+    await assertFails(addDoc(collection(db, 'payments'),
+      { studentId: 's1', amount: 150, year: 2026, month: 10 }));
+  });
+
+  test('FR-10 the tutor can edit and delete a payment to fix a mistake', async () => {
+    const db = tutor();
+    await assertSucceeds(updateDoc(doc(db, 'payments/p1'),
+      { amount: 120, method: 'qr' }));
+    await assertFails(updateDoc(doc(db, 'payments/p1'), { amount: -5, method: 'qr' }));
+    await assertSucceeds(deleteDoc(doc(db, 'payments/p1')));
   });
 
   test('FR-15 progress notes are append-only and not empty', async () => {

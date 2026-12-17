@@ -45,13 +45,15 @@ final _classes = [
   ),
 ];
 
-Payment _pay(String student) => Payment(
-      id: 'p-$student',
-      studentId: student,
+Payment _pay(Student student) => Payment(
+      id: 'p-${student.id}',
+      studentId: student.id,
       year: 2026,
       month: 12,
-      amount: 150,
-      paidAt: DateTime(2026, 12, 3),
+      amount: student.monthlyFee,
+      paidOn: DateTime(2026, 12, 3),
+      recordedAt: DateTime(2026, 12, 3, 18),
+      method: PaymentMethod.cash,
     );
 
 void main() {
@@ -203,12 +205,25 @@ void main() {
     test('TC-AI-03 everyone paid shows "All paid for <month>"', () {
       final text = unpaidSummaryText(
         students: _students,
-        payments: [for (final id in ['s1', 's2', 's3', 's4']) _pay(id)],
+        payments: [for (final s in _students.take(4)) _pay(s)],
         year: 2026,
         month: 12,
         today: DateTime(2026, 12, 16),
       );
       expect(text, 'All paid for December 2026');
+    });
+
+    test('a deposit lists only what is still owed', () {
+      final text = unpaidSummaryText(
+        students: [_students[1]],
+        payments: [
+          _pay(_students[1]).copyWith(amount: 100, isDeposit: true),
+        ],
+        year: 2026,
+        month: 12,
+        today: DateTime(2026, 12, 16),
+      );
+      expect(text, contains('Daniel Lim: RM 140, due 5 Dec (overdue)'));
     });
   });
 }

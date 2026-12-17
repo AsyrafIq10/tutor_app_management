@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart' hide AuthProvider;
 import 'package:flutter/material.dart';
@@ -51,6 +53,31 @@ void main() {
         throwsA(isA<AuthException>()
             .having((e) => e.type, 'type', AuthErrorType.offline)),
       );
+    });
+
+    test('TC-NF-07 a sign in that hangs stops with the offline error',
+        () async {
+      // Firebase never answers (e.g. the network silently hangs).
+      when(() => firebaseAuth.signInWithEmailAndPassword(
+            email: any(named: 'email'),
+            password: any(named: 'password'),
+          )).thenAnswer((_) => Completer<UserCredential>().future);
+      final quick = AuthService(
+        auth: firebaseAuth,
+        firestore: MockFirestore(),
+        timeout: const Duration(milliseconds: 50),
+      );
+      await expectLater(
+        quick.signIn('cath@example.com', 'Tones-2026'),
+        throwsA(isA<AuthException>()
+            .having((e) => e.type, 'type', AuthErrorType.offline)
+            .having((e) => e.message, 'message',
+                'No internet connection. Check your connection and try again.')),
+      );
+    });
+
+    test('the default time limit is 20 seconds', () {
+      expect(service.timeout, const Duration(seconds: 20));
     });
 
     test('email is trimmed before sign in', () async {
