@@ -185,6 +185,25 @@ describe('A student can read their own data (read-only role)', () => {
     await assertSucceeds(getDoc(doc(db, 'materials/m1')));
   });
 
+  test('the student home screen reads work, and only for their own id', async () => {
+    // Same reads as lib/features/student/student_portal_provider.dart.
+    const db = aisyah();
+    await assertSucceeds(getDoc(doc(db, 'users/aisyah')));
+    await assertSucceeds(getDoc(doc(db, 'students/s1')));
+    await assertSucceeds(getDocs(
+      query(collection(db, 'classes'), where('studentIds', 'array-contains', 's1'))));
+    await assertSucceeds(getDoc(doc(db, 'classes/c1/attendance/s1')));
+    await assertSucceeds(getDocs(
+      query(collection(db, 'payments'), where('studentId', '==', 's1'))));
+    // Asking for Kevin's (s2) data the same way is refused.
+    await assertFails(getDoc(doc(db, 'students/s2')));
+    await assertFails(getDocs(
+      query(collection(db, 'classes'), where('studentIds', 'array-contains', 's2'))));
+    await assertFails(getDoc(doc(db, 'classes/c2/attendance/s2')));
+    await assertFails(getDocs(
+      query(collection(db, 'payments'), where('studentId', '==', 's2'))));
+  });
+
   test('cannot write anything', async () => {
     const db = aisyah();
     await assertFails(updateDoc(doc(db, 'students/s1'), { monthlyFee: 1 }));
