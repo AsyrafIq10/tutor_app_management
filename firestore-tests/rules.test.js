@@ -19,9 +19,18 @@ import {
   setDoc,
   updateDoc,
   where,
+  writeBatch,
+  serverTimestamp,
 } from 'firebase/firestore';
 
 let env;
+
+const FUTURE = new Date('2099-01-01T00:00:00Z');
+const PAST = new Date('2020-01-01T00:00:00Z');
+const invite = (studentId, studentName, expiresAt) => ({
+  studentId, studentName, createdAt: new Date('2026-12-01T00:00:00Z'),
+  expiresAt, used: false, usedBy: null,
+});
 
 const start = new Date('2026-12-17T10:00:00+08:00');
 const end = new Date('2026-12-17T11:00:00+08:00');
@@ -69,6 +78,10 @@ beforeEach(async () => {
       put('progress/e2', { studentId: 's2', note: 'Needs more practice' }),
       put('materials/m1', { title: 'HSK 1 notes', studentIds: ['s1'] }),
       put('materials/m2', { title: 'HSK 3 notes', studentIds: ['s2'] }),
+      put('invites/TQ-AAAA-AAAA', invite('s1', 'Aisyah Rahman', FUTURE)),
+      put('invites/TQ-BBBB-BBBB', invite('s2', 'Kevin Wong', FUTURE)),
+      put('invites/TQ-OLDD-CODE', invite('s1', 'Aisyah Rahman', PAST)),
+      put('invites/TQ-USED-CODE', { ...invite('s1', 'Aisyah Rahman', FUTURE), used: true, usedBy: 'someone' }),
     ]);
   });
 });
@@ -322,5 +335,91 @@ describe('The tutor manages business data within the rules', () => {
   test('anything outside the listed collections is denied', async () => {
     await assertFails(setDoc(doc(tutor(), 'secrets/x'), { a: 1 }));
     await assertFails(getDoc(doc(tutor(), 'secrets/x')));
+  });
+});
+
+// ---- FR-02 invite codes ----
+
+// What the app does when a new student taps "Create account": in ONE write,
+// create their own users document and mark the invite used.
+const redeem = (uid, code, profile = {}, inviteChange = {}) => {
+  const db = env.authenticatedContext(uid).firestore();
+  const batch = writeBatch(db);
+  batch.set(doc(db, `users/${uid}`), {
+    role: 'Student', name: 'Aisyah Rahman', email: `${uid}@mail.com`,
+    studentId: 's1', inviteCode: code, ...profile,
+  });
+  batch.update(doc(db, `invites/${code}`), {
+    used: true, usedBy: uid, usedAt: serverTimestamp(), ...inviteChange,
+  });
+  return batch.commit();
+};
+
+describe('FR-02 invite codes', () => {
+  test('a new account with a valid code becomes that student, once', async () => {
+    await assertSucceeds(redeem('newbie', 'TQ-AAAA-AAAA'));
+    const db = env.authenticatedContext('newbie').firestore();
+    await assertSucceeds(getDoc(doc(db, 'students/s1')));
+    await assertFails(getDoc(doc(db, 'students/s2')));
+    // The code is used up: a second new account cannot use it again.
+    await assertFails(redeem('newbie2', 'TQ-AAAA-AAAA'));
+  });
+
+  test('expired, used or unknown codes are refused', async () => {
+    await assertFails(redeem('newbie', 'TQ-OLDD-CODE'));
+    await assertFails(redeem('newbie', 'TQ-USED-CODE'));
+    await assertFails(redeem('newbie', 'TQ-NOPE-NOPE'));
+  });
+
+  test('nobody can make themselves a Tutor or pick another student', async () => {
+    await assertFails(redeem('newbie', 'TQ-AAAA-AAAA', { role: 'Tutor' }));
+    await assertFails(redeem('newbie', 'TQ-AAAA-AAAA', { studentId: 's2' }));
+    await assertFails(redeem('newbie', 'TQ-AAAA-AAAA', { name: 'Someone else' }));
+    await assertFails(redeem('newbie', 'TQ-AAAA-AAAA', { admin: true }));
+  });
+
+  test('both halves are needed: profile alone or invite alone is refused', async () => {
+    const db = env.authenticatedContext('newbie').firestore();
+    await assertFails(setDoc(doc(db, 'users/newbie'), {
+      role: 'Student', name: 'Aisyah Rahman', studentId: 's1', inviteCode: 'TQ-AAAA-AAAA',
+    }));
+    await assertFails(updateDoc(doc(db, 'invites/TQ-AAAA-AAAA'), {
+      used: true, usedBy: 'newbie',
+    }));
+    // Marking it used for someone else is refused too.
+    await assertFails(redeem('newbie', 'TQ-AAAA-AAAA', {}, { usedBy: 'other' }));
+  });
+
+  test('an existing account cannot use a code to switch student', async () => {
+    await assertFails(redeem('aisyah', 'TQ-BBBB-BBBB',
+      { name: 'Kevin Wong', studentId: 's2' }));
+    await assertFails(redeem('tutor', 'TQ-BBBB-BBBB',
+      { name: 'Kevin Wong', studentId: 's2' }));
+  });
+
+  test('anyone signed in can check one code, but only the tutor can list', async () => {
+    await assertSucceeds(getDoc(doc(outsider(), 'invites/TQ-AAAA-AAAA')));
+    await assertFails(getDoc(doc(guest(), 'invites/TQ-AAAA-AAAA')));
+    await assertFails(getDocs(collection(outsider(), 'invites')));
+    await assertFails(getDocs(collection(aisyah(), 'invites')));
+    await assertSucceeds(getDocs(query(collection(tutor(), 'invites'),
+      where('studentId', '==', 's1'))));
+  });
+
+  test('only the tutor makes and cancels codes, for real students', async () => {
+    await assertSucceeds(setDoc(doc(tutor(), 'invites/TQ-NEWW-CODE'),
+      invite('s2', 'Kevin Wong', FUTURE)));
+    await assertFails(setDoc(doc(tutor(), 'invites/TQ-NOST-UDNT'),
+      invite('s99', 'Nobody', FUTURE)));
+    await assertFails(setDoc(doc(tutor(), 'invites/TQ-PAST-CODE'),
+      invite('s2', 'Kevin Wong', PAST)));
+    await assertFails(setDoc(doc(tutor(), 'invites/TQ-PRE0-USED'),
+      { ...invite('s2', 'Kevin Wong', FUTURE), used: true }));
+    await assertFails(setDoc(doc(aisyah(), 'invites/TQ-MINE-CODE'),
+      invite('s1', 'Aisyah Rahman', FUTURE)));
+    await assertFails(setDoc(doc(outsider(), 'invites/TQ-MINE-CODE'),
+      invite('s1', 'Aisyah Rahman', FUTURE)));
+    await assertFails(deleteDoc(doc(aisyah(), 'invites/TQ-AAAA-AAAA')));
+    await assertSucceeds(deleteDoc(doc(tutor(), 'invites/TQ-AAAA-AAAA')));
   });
 });
