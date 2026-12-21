@@ -5,10 +5,11 @@ import 'class_repository.dart';
 import 'firestore/firestore_mappers.dart';
 import 'firestore/firestore_repositories.dart';
 import 'payment_repository.dart';
+import 'progress_repository.dart';
 import 'student_repository.dart';
 
-/// Fills an empty database with the sample students, classes, attendance
-/// and payments, so the app can be tested without typing everything.
+/// Fills an empty database with the sample students, classes, attendance,
+/// payments and progress notes, so the app can be tested without typing everything.
 /// Screens see only this interface.
 abstract class SampleDataService {
   Future<void> load();
@@ -51,6 +52,10 @@ class FirestoreSampleData implements SampleDataService {
     for (final p in samplePayments(today)) {
       batch.set(_db.collection(FirestorePaths.payments).doc(p.id),
           FirestoreMappers.paymentToMap(p));
+    }
+    for (final e in sampleProgress(today)) {
+      batch.set(_db.collection(FirestorePaths.progress).doc(e.id),
+          FirestoreMappers.progressToMap(e));
     }
     return writeOrQueue(batch.commit(), writeWait);
   }

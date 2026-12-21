@@ -8,6 +8,7 @@ import 'package:tutor_app_management/data/attendance_repository.dart';
 import 'package:tutor_app_management/data/class_repository.dart';
 import 'package:tutor_app_management/data/firestore/firestore_repositories.dart';
 import 'package:tutor_app_management/data/payment_repository.dart';
+import 'package:tutor_app_management/data/progress_repository.dart';
 import 'package:tutor_app_management/data/student_repository.dart';
 import 'package:tutor_app_management/features/auth/auth_provider.dart';
 import 'package:tutor_app_management/features/student/student_home_screen.dart';
@@ -163,6 +164,9 @@ void main() {
           Provider<ClassRepository>.value(value: repos.classes),
           Provider<AttendanceRepository>.value(value: repos.attendance),
           Provider<PaymentRepository>.value(value: repos.payments),
+          Provider<ProgressRepository>.value(
+              value: MockProgressRepository(
+                  delay: Duration.zero, seed: sampleProgress(_now()))),
         ],
         child: const MaterialApp(home: StudentHomeScreen(clock: _now)),
       ));
@@ -193,6 +197,12 @@ void main() {
       await tester.scrollUntilVisible(find.text('Cancelled'), 200);
       await tester.scrollUntilVisible(find.text('Not taken'), 200);
       expect(find.text('Absent'), findsWidgets);
+      // FR-16: the student sees their own progress notes, read-only.
+      await tester.scrollUntilVisible(find.text('Progress notes'), 200);
+      await tester.scrollUntilVisible(
+          find.textContaining('Tones much better today'), 200);
+      expect(find.textContaining('measure words'), findsNothing); // Daniel's
+      expect(find.text('Add note'), findsNothing);
       await tester.scrollUntilVisible(find.text('Payment history'), 200);
       expect(find.text('Class c5'), findsNothing);
     });

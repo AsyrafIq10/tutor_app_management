@@ -10,6 +10,7 @@ import 'data/attendance_repository.dart';
 import 'data/class_repository.dart';
 import 'data/firestore/firestore_repositories.dart';
 import 'data/payment_repository.dart';
+import 'data/progress_repository.dart';
 import 'data/sample_data.dart';
 import 'data/student_repository.dart';
 import 'features/auth/auth_provider.dart';
@@ -55,6 +56,11 @@ Future<void> main() async {
           create: (_) => useMockData
               ? MockAttendanceRepository()
               : FirestoreAttendanceRepository(db),
+        ),
+        Provider<ProgressRepository>(
+          create: (_) => useMockData
+              ? MockProgressRepository()
+              : FirestoreProgressRepository(db),
         ),
         // "Load sample data" on an empty Students tab (Firestore only).
         Provider<SampleDataService?>.value(

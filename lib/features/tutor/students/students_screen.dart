@@ -61,7 +61,8 @@ class _StudentsScreenState extends State<StudentsScreen> {
       builder: (context) => AlertDialog(
         title: const Text('Load sample data?'),
         content: const Text(
-          'Adds 8 sample students with classes, attendance and payments, '
+          'Adds 8 sample students with classes, attendance, payments and '
+          'progress notes, '
           'so you can try the app. Use it only on a test account.',
         ),
         actions: [

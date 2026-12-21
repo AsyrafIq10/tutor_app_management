@@ -314,6 +314,9 @@ describe('The tutor manages business data within the rules', () => {
       recordedAt: end, method: 'qr', isDeposit: true, receiptLocalPath: null,
       note: 'Deposit',
     }));
+    await assertSucceeds(setDoc(doc(db, 'progress/e9'), {
+      studentId: 's9', lessonDate: start, note: 'Tones much better', createdAt: end,
+    }));
   });
 
   test('anything outside the listed collections is denied', async () => {
