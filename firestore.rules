@@ -21,7 +21,7 @@ rules_version = '2';
 //   classes/{classId}/attendance/{studentId}   status
 //   payments/{paymentId}                 studentId, amount, year, month, method
 //   progress/{entryId}                   studentId, note (append-only)
-//   materials/{materialId}               studentIds, ...
+//   materials/{materialId}               studentIds, kind, title, storagePath | youtubeUrl
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -194,9 +194,26 @@ service cloud.firestore {
     }
 
     // ---- Learning materials (FR-13, FR-14, TC-52) ----
+    // A file (PDF, image or audio in Storage at materials/{id}/...) or a
+    // YouTube link, shared with the students in studentIds.
+    function validMaterial(materialId, data) {
+      return data.title is string && data.title.trim().size() > 0
+          && data.studentIds is list && data.studentIds.size() > 0
+          && data.kind in ['pdf', 'image', 'audio', 'youtube']
+          && (data.kind == 'youtube'
+              ? data.youtubeUrl is string
+                && data.youtubeUrl.matches('https?://(www[.]|m[.])?(youtube[.]com|youtu[.]be)/.+')
+              : data.storagePath is string
+                && data.storagePath.matches('materials/' + materialId + '/.+')
+                && data.sizeBytes is int
+                && data.sizeBytes <= 20 * 1024 * 1024);
+    }
+
     match /materials/{materialId} {
       allow read: if isTutor() || isStudentIn(resource.data.studentIds);
-      allow create, update, delete: if isTutor();
+      allow create, update: if isTutor()
+          && validMaterial(materialId, request.resource.data);
+      allow delete: if isTutor();
     }
   }
 }

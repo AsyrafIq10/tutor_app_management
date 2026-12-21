@@ -22,6 +22,7 @@ import {
   writeBatch,
   serverTimestamp,
 } from 'firebase/firestore';
+import { deleteObject, getBytes, ref, uploadBytes } from 'firebase/storage';
 
 let env;
 
@@ -48,6 +49,11 @@ before(async () => {
       host: '127.0.0.1',
       port: 8080,
     },
+    storage: {
+      rules: readFileSync(new URL('../storage.rules', import.meta.url), 'utf8'),
+      host: '127.0.0.1',
+      port: 9199,
+    },
   });
 });
 
@@ -59,6 +65,7 @@ after(async () => {
 // same way the Admin SDK (Console, Cloud Function) would write it.
 beforeEach(async () => {
   await env.clearFirestore();
+  await env.clearStorage();
   await env.withSecurityRulesDisabled(async (ctx) => {
     const db = ctx.firestore();
     const put = (path, data) => setDoc(doc(db, path), data);
@@ -76,8 +83,10 @@ beforeEach(async () => {
       put('payments/p2', { studentId: 's2', amount: 180, year: 2026, month: 12, method: 'qr' }),
       put('progress/e1', { studentId: 's1', note: 'Tones improving' }),
       put('progress/e2', { studentId: 's2', note: 'Needs more practice' }),
-      put('materials/m1', { title: 'HSK 1 notes', studentIds: ['s1'] }),
-      put('materials/m2', { title: 'HSK 3 notes', studentIds: ['s2'] }),
+      put('materials/m1', { title: 'HSK 1 notes', kind: 'pdf', studentIds: ['s1'],
+        storagePath: 'materials/m1/notes.pdf', sizeBytes: 3 }),
+      put('materials/m2', { title: 'HSK 3 notes', kind: 'pdf', studentIds: ['s2'],
+        storagePath: 'materials/m2/notes.pdf', sizeBytes: 3 }),
       put('invites/TQ-AAAA-AAAA', invite('s1', 'Aisyah Rahman', FUTURE)),
       put('invites/TQ-BBBB-BBBB', invite('s2', 'Kevin Wong', FUTURE)),
       put('invites/TQ-OLDD-CODE', invite('s1', 'Aisyah Rahman', PAST)),
@@ -421,5 +430,98 @@ describe('FR-02 invite codes', () => {
       invite('s1', 'Aisyah Rahman', FUTURE)));
     await assertFails(deleteDoc(doc(aisyah(), 'invites/TQ-AAAA-AAAA')));
     await assertSucceeds(deleteDoc(doc(tutor(), 'invites/TQ-AAAA-AAAA')));
+  });
+});
+
+// ---- FR-13 / FR-14 learning materials ----
+
+const pdfMaterial = (id, extra = {}) => ({
+  title: 'Tone chart', kind: 'pdf', studentIds: ['s1'],
+  storagePath: `materials/${id}/chart.pdf`, sizeBytes: 1200, fileName: 'chart.pdf',
+  contentType: 'application/pdf', createdAt: start, ...extra,
+});
+
+describe('FR-13 material entries (Firestore)', () => {
+  test('the tutor adds a file or a YouTube link', async () => {
+    await assertSucceeds(setDoc(doc(tutor(), 'materials/m3'), pdfMaterial('m3')));
+    await assertSucceeds(setDoc(doc(tutor(), 'materials/m4'), {
+      title: 'Tones video', kind: 'youtube', studentIds: ['s1'], createdAt: start,
+      youtubeUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+    }));
+    await assertSucceeds(setDoc(doc(tutor(), 'materials/m5'), {
+      title: 'Short', kind: 'youtube', studentIds: ['s1'], youtubeUrl: 'https://youtu.be/dQw4w9WgXcQ',
+    }));
+  });
+
+  test('bad entries are refused', async () => {
+    const db = tutor();
+    await assertFails(setDoc(doc(db, 'materials/m6'), {
+      title: 'Not YouTube', kind: 'youtube', studentIds: ['s1'], youtubeUrl: 'https://vimeo.com/123',
+    }));
+    await assertFails(setDoc(doc(db, 'materials/m6'), pdfMaterial('m6', { kind: 'docx' })));
+    await assertFails(setDoc(doc(db, 'materials/m6'), pdfMaterial('m6', { title: '  ' })));
+    await assertFails(setDoc(doc(db, 'materials/m6'), pdfMaterial('m6', { studentIds: [] })));
+    await assertFails(setDoc(doc(db, 'materials/m6'),
+      pdfMaterial('m6', { sizeBytes: 20 * 1024 * 1024 + 1 })));
+    // The file must sit in this material's own folder.
+    await assertFails(setDoc(doc(db, 'materials/m6'),
+      pdfMaterial('m6', { storagePath: 'materials/m1/notes.pdf' })));
+  });
+
+  test('students cannot add or delete materials', async () => {
+    await assertFails(setDoc(doc(aisyah(), 'materials/m7'), pdfMaterial('m7')));
+    await assertFails(deleteDoc(doc(aisyah(), 'materials/m1')));
+    await assertSucceeds(deleteDoc(doc(tutor(), 'materials/m1')));
+  });
+});
+
+describe('FR-14 material files (Storage, TC-52)', () => {
+  const bytes = new Uint8Array([37, 80, 68, 70]); // "%PDF"
+  const pdf = { contentType: 'application/pdf' };
+  const store = (who) => env.authenticatedContext(who).storage();
+
+  beforeEach(async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await uploadBytes(ref(ctx.storage(), 'materials/m1/notes.pdf'), bytes, pdf);
+      await uploadBytes(ref(ctx.storage(), 'materials/m2/notes.pdf'), bytes, pdf);
+      await uploadBytes(ref(ctx.storage(), 'materials/m9/orphan.pdf'), bytes, pdf);
+    });
+  });
+
+  test('a student downloads only files shared with them', async () => {
+    await assertSucceeds(getBytes(ref(store('aisyah'), 'materials/m1/notes.pdf')));
+    await assertFails(getBytes(ref(store('aisyah'), 'materials/m2/notes.pdf')));
+    // No Firestore entry: nobody but the tutor can read it.
+    await assertFails(getBytes(ref(store('aisyah'), 'materials/m9/orphan.pdf')));
+    await assertSucceeds(getBytes(ref(store('tutor'), 'materials/m2/notes.pdf')));
+  });
+
+  test('strangers, accounts with no role and guests download nothing', async () => {
+    await assertFails(getBytes(ref(store('stranger'), 'materials/m1/notes.pdf')));
+    await assertFails(getBytes(ref(store('norole'), 'materials/m1/notes.pdf')));
+    await assertFails(getBytes(ref(env.unauthenticatedContext().storage(),
+      'materials/m1/notes.pdf')));
+  });
+
+  test('the tutor uploads PDF, image or audio up to 20 MB', async () => {
+    const s = store('tutor');
+    await assertSucceeds(uploadBytes(ref(s, 'materials/m3/a.pdf'), bytes, pdf));
+    await assertSucceeds(uploadBytes(ref(s, 'materials/m3/b.png'), bytes,
+      { contentType: 'image/png' }));
+    await assertSucceeds(uploadBytes(ref(s, 'materials/m3/c.mp3'), bytes,
+      { contentType: 'audio/mpeg' }));
+    await assertFails(uploadBytes(ref(s, 'materials/m3/d.exe'), bytes,
+      { contentType: 'application/x-msdownload' }));
+    await assertFails(uploadBytes(ref(s, 'materials/m3/big.pdf'),
+      new Uint8Array(20 * 1024 * 1024 + 1), pdf));
+    // Outside the materials folder: denied.
+    await assertFails(uploadBytes(ref(s, 'other/a.pdf'), bytes, pdf));
+  });
+
+  test('files are never replaced; only the tutor deletes', async () => {
+    await assertFails(uploadBytes(ref(store('tutor'), 'materials/m1/notes.pdf'), bytes, pdf));
+    await assertFails(uploadBytes(ref(store('aisyah'), 'materials/m1/new.pdf'), bytes, pdf));
+    await assertFails(deleteObject(ref(store('aisyah'), 'materials/m1/notes.pdf')));
+    await assertSucceeds(deleteObject(ref(store('tutor'), 'materials/m1/notes.pdf')));
   });
 });

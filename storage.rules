@@ -1,0 +1,56 @@
+rules_version = '2';
+
+// TutorIQ Storage security rules (FR-13, FR-14, TC-52, NFR-03).
+//
+// Files live at materials/{materialId}/{fileName}. The material's entry in
+// Firestore (materials/{materialId}) says which students may see it.
+// - Only the tutor can upload or delete files.
+// - Uploads must be a PDF, image or audio file of at most 20 MB.
+// - A student can download a file only if they are in that material's
+//   studentIds in Firestore.
+// - Anything else is denied.
+//
+// These rules read Firestore (firestore.get / firestore.exists). The first
+// time you publish them, the Firebase Console asks to grant Storage access
+// to Firestore: click "Grant access".
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function profile() {
+      return firestore.get(/databases/(default)/documents/users/$(request.auth.uid));
+    }
+
+    function isTutor() {
+      return request.auth != null && profile().data.role == 'Tutor';
+    }
+
+    function myStudentId() {
+      return profile().data.get('studentId', '');
+    }
+
+    function materialPath(materialId) {
+      return /databases/(default)/documents/materials/$(materialId);
+    }
+
+    // True when the signed-in student is on this material's list.
+    function sharedWithMe(materialId) {
+      return request.auth != null
+          && profile().data.role == 'Student'
+          && myStudentId() != ''
+          && firestore.exists(materialPath(materialId))
+          && myStudentId() in firestore.get(materialPath(materialId)).data.studentIds;
+    }
+
+    match /materials/{materialId}/{fileName} {
+      allow read: if isTutor() || sharedWithMe(materialId);
+      // resource == null: only where no file exists yet (no overwriting).
+      allow create: if isTutor()
+          && resource == null
+          && request.resource.size <= 20 * 1024 * 1024
+          && request.resource.contentType.matches('application/pdf|image/.*|audio/.*');
+      // Files are never replaced or changed: upload a new material instead.
+      allow update: if false;
+      allow delete: if isTutor();
+    }
+  }
+}
