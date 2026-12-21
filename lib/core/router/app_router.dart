@@ -5,6 +5,10 @@ import '../../features/auth/auth_provider.dart';
 import '../../features/auth/join_screen.dart';
 import '../../features/auth/login_screen.dart';
 import '../../features/student/student_home_screen.dart';
+import '../../features/student/student_payment_screen.dart';
+import '../../features/student/student_progress_screen.dart';
+import '../../features/student/student_schedule_screen.dart';
+import '../../features/student/student_shell.dart';
 import '../../features/tutor/attendance/attendance_screen.dart';
 import '../../features/tutor/home/tutor_home_screen.dart';
 import '../../features/tutor/payments/payment_form_screen.dart';
@@ -54,6 +58,15 @@ class TutorRoutes {
       '${day.day.toString().padLeft(2, '0')}';
 }
 
+/// Paths of the student tabs.
+abstract final class StudentRoutes {
+  static const home = '/student';
+  static const schedule = '/student/schedule';
+  static const progress = '/student/progress';
+  static const materials = '/student/materials';
+  static const payment = '/student/payment';
+}
+
 /// Where the router should send the user, or null to stay.
 /// Kept as a plain function so it can be unit tested (TC-03).
 String? redirectFor(AuthStatus status, AppUser? user, String location) {
@@ -77,7 +90,8 @@ String? redirectFor(AuthStatus status, AppUser? user, String location) {
   return null;
 }
 
-GoRouter createRouter(AuthProvider auth) {
+/// [clock] is "now" for the student tabs in tests; the app leaves it out.
+GoRouter createRouter(AuthProvider auth, {DateTime Function()? clock}) {
   return GoRouter(
     initialLocation: '/splash',
     refreshListenable: auth,
@@ -87,7 +101,6 @@ GoRouter createRouter(AuthProvider auth) {
       GoRoute(path: '/splash', builder: (_, _) => const _SplashScreen()),
       GoRoute(path: '/login', builder: (_, _) => const LoginScreen()),
       GoRoute(path: '/join', builder: (_, _) => const JoinScreen()),
-      GoRoute(path: '/student', builder: (_, _) => const StudentHomeScreen()),
 
       // Full-screen tutor pages (no bottom navigation bar).
       GoRoute(
@@ -134,6 +147,47 @@ GoRouter createRouter(AuthProvider auth) {
         path: '/tutor/student/:id',
         builder: (_, state) =>
             StudentProfileScreen(studentId: state.pathParameters['id']!),
+      ),
+
+      // Student area with its own bottom navigation bar (read-only).
+      StatefulShellRoute.indexedStack(
+        builder: (_, _, navigationShell) =>
+            StudentShell(navigationShell: navigationShell, clock: clock),
+        branches: [
+          StatefulShellBranch(routes: [
+            GoRoute(
+              path: StudentRoutes.home,
+              builder: (_, _) => const StudentHomeScreen(),
+            ),
+          ]),
+          StatefulShellBranch(routes: [
+            GoRoute(
+              path: StudentRoutes.schedule,
+              builder: (_, _) => const StudentScheduleScreen(),
+            ),
+          ]),
+          StatefulShellBranch(routes: [
+            GoRoute(
+              path: StudentRoutes.progress,
+              builder: (_, _) => const StudentProgressScreen(),
+            ),
+          ]),
+          StatefulShellBranch(routes: [
+            GoRoute(
+              path: StudentRoutes.materials,
+              builder: (_, _) => const ComingSoonScreen(
+                title: 'Materials',
+                icon: Icons.folder_open_outlined,
+              ),
+            ),
+          ]),
+          StatefulShellBranch(routes: [
+            GoRoute(
+              path: StudentRoutes.payment,
+              builder: (_, _) => const StudentPaymentScreen(),
+            ),
+          ]),
+        ],
       ),
 
       // Tutor area with the bottom navigation bar. Each tab keeps its

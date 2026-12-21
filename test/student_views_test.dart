@@ -11,7 +11,7 @@ import 'package:tutor_app_management/data/payment_repository.dart';
 import 'package:tutor_app_management/data/progress_repository.dart';
 import 'package:tutor_app_management/data/student_repository.dart';
 import 'package:tutor_app_management/features/auth/auth_provider.dart';
-import 'package:tutor_app_management/features/student/student_home_screen.dart';
+import 'package:tutor_app_management/core/router/app_router.dart';
 import 'package:tutor_app_management/features/student/student_portal_provider.dart';
 import 'package:tutor_app_management/features/tutor/students/add_student_screen.dart';
 import 'package:tutor_app_management/features/tutor/students/students_provider.dart';
@@ -88,12 +88,16 @@ class _Repos {
     ),
   ]);
 
+  final progress = MockProgressRepository(
+      delay: Duration.zero, seed: sampleProgress(_now()));
+
   StudentPortalProvider portal(String? studentId) => StudentPortalProvider(
         studentId: studentId,
         students: students,
         classes: classes,
         attendance: attendance,
         payments: payments,
+        progress: progress,
         clock: _now,
       );
 }
@@ -150,7 +154,7 @@ void main() {
     });
   });
 
-  group('Student home screen', () {
+  group('Student tabs with bottom navigation', () {
     Future<void> pump(WidgetTester tester, AppUser user) async {
       final repos = _Repos();
       final service = _MockAuthService();
@@ -164,47 +168,91 @@ void main() {
           Provider<ClassRepository>.value(value: repos.classes),
           Provider<AttendanceRepository>.value(value: repos.attendance),
           Provider<PaymentRepository>.value(value: repos.payments),
-          Provider<ProgressRepository>.value(
-              value: MockProgressRepository(
-                  delay: Duration.zero, seed: sampleProgress(_now()))),
+          Provider<ProgressRepository>.value(value: repos.progress),
         ],
-        child: const MaterialApp(home: StudentHomeScreen(clock: _now)),
+        child: MaterialApp.router(
+            routerConfig: createRouter(auth, clock: _now)),
       ));
       await tester.pumpAndSettle();
     }
 
-    testWidgets('shows the student\'s own fee, classes and history',
+    const aisyah = AppUser(
+      uid: 'u3',
+      name: 'Aisyah',
+      email: 'a@x.com',
+      role: UserRole.student,
+      studentId: 's3',
+    );
+
+    Future<void> openTab(WidgetTester tester, String label) async {
+      await tester.tap(find.descendant(
+          of: find.byType(NavigationBar), matching: find.text(label)));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('each tab shows only the student\'s own data, read-only',
         (tester) async {
-      await pump(
-        tester,
-        const AppUser(
-          uid: 'u3',
-          name: 'Aisyah',
-          email: 'a@x.com',
-          role: UserRole.student,
-          studentId: 's3',
-        ),
-      );
+      await pump(tester, aisyah);
+
+      // Home: greeting, next class, this month, latest note.
+      expect(find.byType(NavigationBar), findsOneWidget);
       expect(find.text('Hi, Aisyah'), findsOneWidget);
-      expect(find.text('Upcoming classes'), findsOneWidget);
+      expect(find.text('Class c3'), findsOneWidget); // next class
+      expect(find.text('Fee for December 2026'), findsOneWidget);
+      await tester.scrollUntilVisible(
+          find.textContaining('Tones much better today'), 200);
+      expect(find.text('Latest progress note'), findsOneWidget);
+      expect(find.textContaining('measure words'), findsNothing); // Daniel's
+
+      // Schedule: upcoming (with cancelled) and past attendance.
+      await openTab(tester, 'Schedule');
+      expect(find.text('My schedule'), findsOneWidget);
       expect(find.text('Class c3'), findsOneWidget);
+      expect(find.text('Cancelled'), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('Not taken'), 200);
+      expect(find.text('Absent'), findsWidgets);
       expect(find.text('Class c5'), findsNothing); // not hers
-      // Read-only: no add, edit or record buttons.
+
+      // Progress: all her notes, no "Add note".
+      await openTab(tester, 'Progress');
+      expect(find.text('My progress'), findsOneWidget);
+      expect(find.textContaining('greetings'), findsOneWidget);
+      expect(find.text('Add note'), findsNothing);
+
+      // Materials: not built yet.
+      await openTab(tester, 'Materials');
+      expect(find.text('Materials is coming soon'), findsOneWidget);
+
+      // Payment: the card from the design.
+      await openTab(tester, 'Payment');
+      expect(find.text('My payment'), findsOneWidget);
+      expect(find.text('December 2026'), findsOneWidget);
+      expect(find.text('Deposit'), findsOneWidget);
+      expect(find.text('RM 150'), findsOneWidget);
+      expect(find.text('Monthly fee for group classes'), findsOneWidget);
+      expect(find.text('RM 50 paid · RM 100 still to pay'), findsOneWidget);
+      expect(find.text('10 December 2026'), findsOneWidget);
+      expect(
+          find.text(
+              'Your tutor updates this page once your payment is received.'),
+          findsOneWidget);
+      expect(find.text('Payment history'), findsOneWidget);
+
+      // Read-only everywhere: no add, edit or record buttons.
       expect(find.byType(FloatingActionButton), findsNothing);
       expect(find.byIcon(Icons.edit_outlined), findsNothing);
       expect(find.text('Record payment'), findsNothing);
+    });
 
-      await tester.scrollUntilVisible(find.text('Cancelled'), 200);
-      await tester.scrollUntilVisible(find.text('Not taken'), 200);
-      expect(find.text('Absent'), findsWidgets);
-      // FR-16: the student sees their own progress notes, read-only.
-      await tester.scrollUntilVisible(find.text('Progress notes'), 200);
-      await tester.scrollUntilVisible(
-          find.textContaining('Tones much better today'), 200);
-      expect(find.textContaining('measure words'), findsNothing); // Daniel's
-      expect(find.text('Add note'), findsNothing);
-      await tester.scrollUntilVisible(find.text('Payment history'), 200);
-      expect(find.text('Class c5'), findsNothing);
+    testWidgets('"See all" on Home opens the matching tab', (tester) async {
+      await pump(tester, aisyah);
+      await tester.tap(find.text('See all').first); // Next class
+      await tester.pumpAndSettle();
+      expect(find.text('My schedule'), findsOneWidget);
+      await openTab(tester, 'Home');
+      await tester.tap(find.text('Fee for December 2026'));
+      await tester.pumpAndSettle();
+      expect(find.text('My payment'), findsOneWidget);
     });
 
     testWidgets('an unlinked account asks the student to contact the tutor',
@@ -218,6 +266,9 @@ void main() {
           role: UserRole.student,
         ),
       );
+      expect(find.textContaining('not linked to a student record'),
+          findsOneWidget);
+      await openTab(tester, 'Payment');
       expect(find.textContaining('not linked to a student record'),
           findsOneWidget);
     });

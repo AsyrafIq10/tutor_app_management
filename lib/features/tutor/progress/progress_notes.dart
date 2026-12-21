@@ -128,7 +128,7 @@ class _ProgressNotesState extends State<ProgressNotes> {
               );
             }
             return Column(
-              children: [for (final n in notes) _NoteCard(entry: n)],
+              children: [for (final n in notes) ProgressNoteCard(entry: n)],
             );
           },
         ),
@@ -137,8 +137,9 @@ class _ProgressNotesState extends State<ProgressNotes> {
   }
 }
 
-class _NoteCard extends StatelessWidget {
-  const _NoteCard({required this.entry});
+/// One progress note: lesson date and text. Also used on the student tabs.
+class ProgressNoteCard extends StatelessWidget {
+  const ProgressNoteCard({super.key, required this.entry});
   final ProgressEntry entry;
 
   @override
