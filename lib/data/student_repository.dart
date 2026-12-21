@@ -6,8 +6,15 @@ import '../models/student.dart';
 abstract class StudentRepository {
   Future<List<Student>> fetchAll();
 
+  /// The student with this id, or null. Used by the student's own view,
+  /// which may read only its own record.
+  Future<Student?> fetchById(String id);
+
   /// Saves a new student and returns it with its final id.
   Future<Student> add(Student student);
+
+  /// Replaces an existing student (edit, deactivate). Throws if missing.
+  Future<Student> update(Student student);
 }
 
 /// In-memory data for development. Data resets when the app restarts.
@@ -26,6 +33,24 @@ class MockStudentRepository implements StudentRepository {
   Future<List<Student>> fetchAll() async {
     await Future<void>.delayed(delay);
     return List.unmodifiable(_students);
+  }
+
+  @override
+  Future<Student?> fetchById(String id) async {
+    await Future<void>.delayed(delay);
+    for (final s in _students) {
+      if (s.id == id) return s;
+    }
+    return null;
+  }
+
+  @override
+  Future<Student> update(Student student) async {
+    await Future<void>.delayed(delay);
+    final index = _students.indexWhere((s) => s.id == student.id);
+    if (index < 0) throw StateError('Student ${student.id} not found');
+    _students[index] = student;
+    return student;
   }
 
   @override

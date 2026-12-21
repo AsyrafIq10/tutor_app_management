@@ -260,6 +260,33 @@ class FeeMonth implements Comparable<FeeMonth> {
       student.isActive && !(FeeMonth.of(student.createdAt) > month);
 }
 
+/// FR-11: a student's months from when they were added up to this month
+/// (plus next month if already paid in advance), newest first.
+/// [payments] are that student's payments.
+List<MonthFee> paymentHistory({
+  required Student student,
+  required Iterable<Payment> payments,
+  required DateTime today,
+}) {
+  final thisMonth = FeeMonth.of(today);
+  final months = [
+    for (final m in FeeMonth.payableFor(student, today))
+      if (!(m > thisMonth) ||
+          payments.any((p) => p.year == m.year && p.month == m.month))
+        m,
+  ];
+  return [
+    for (final m in months.reversed)
+      MonthFee.of(
+        student: student,
+        allPayments: payments,
+        year: m.year,
+        month: m.month,
+        today: today,
+      ),
+  ];
+}
+
 /// One student who has not paid this month's fee in full (FR-AI-02).
 class UnpaidFee {
   const UnpaidFee(this.fee);

@@ -94,13 +94,24 @@ class StudentsProvider extends ChangeNotifier {
 
   /// BR-03: returns a student with the same name, ignoring
   /// upper/lower case and extra spaces. Includes inactive students.
-  Student? findDuplicate(String name) {
+  /// [exceptId] leaves out the student being edited.
+  Student? findDuplicate(String name, {String? exceptId}) {
     final key = normalizeName(name);
     if (key.isEmpty) return null;
     for (final s in _all) {
-      if (normalizeName(s.name) == key) return s;
+      if (s.id != exceptId && normalizeName(s.name) == key) return s;
     }
     return null;
+  }
+
+  /// FR-04 edit, and BR-10 deactivate (isActive = false; history is kept).
+  Future<Student> update(Student student) async {
+    final saved = await _repository.update(student);
+    _all = [
+      for (final s in _all) s.id == saved.id ? saved : s,
+    ];
+    notifyListeners();
+    return saved;
   }
 
   Future<Student> add(Student student) async {

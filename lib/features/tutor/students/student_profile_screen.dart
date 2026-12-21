@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/formatters.dart';
-import '../../../core/widgets/coming_soon.dart';
+import '../../../core/router/app_router.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/initials_avatar.dart';
 import '../../../core/widgets/status_chip.dart';
@@ -56,7 +57,8 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
           IconButton(
             tooltip: 'Edit',
             icon: const Icon(Icons.edit_outlined),
-            onPressed: () => showComingSoon(context, 'Edit student'),
+            onPressed: () =>
+                context.push(TutorRoutes.editStudent(student.id)),
           ),
         ],
       ),

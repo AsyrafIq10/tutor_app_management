@@ -203,23 +203,7 @@ class PaymentsProvider extends ChangeNotifier {
   /// month (plus next month if already paid), newest first.
   Future<List<MonthFee>> historyFor(Student student) async {
     final payments = await _payments.fetchForStudent(student.id);
-    final thisMonth = FeeMonth.of(today);
-    final months = [
-      for (final m in FeeMonth.payableFor(student, today))
-        if (!(m > thisMonth) ||
-            payments.any((p) => p.year == m.year && p.month == m.month))
-          m,
-    ];
-    return [
-      for (final m in months.reversed)
-        MonthFee.of(
-          student: student,
-          allPayments: payments,
-          year: m.year,
-          month: m.month,
-          today: today,
-        ),
-    ];
+    return paymentHistory(student: student, payments: payments, today: today);
   }
 
   /// Home tab: active students overdue for the current month.
