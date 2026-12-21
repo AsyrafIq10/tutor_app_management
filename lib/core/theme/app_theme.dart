@@ -19,6 +19,14 @@ class AppColors {
 class AppTheme {
   static const cardRadius = 16.0;
 
+  /// For a small pill button next to a title in a Row (e.g. "Upload",
+  /// "Add entry"). The theme makes filled buttons full width, which does
+  /// not fit in a Row.
+  static final ButtonStyle compactPill = FilledButton.styleFrom(
+    minimumSize: const Size(0, 40),
+    padding: const EdgeInsets.symmetric(horizontal: 16),
+  );
+
   static ThemeData get light {
     final scheme = ColorScheme.fromSeed(
       seedColor: AppColors.primary,

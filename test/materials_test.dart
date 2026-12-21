@@ -4,6 +4,7 @@ import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tutor_app_management/core/theme/app_theme.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:provider/provider.dart';
 import 'package:tutor_app_management/core/utils/validators.dart';
@@ -217,6 +218,7 @@ void main() {
               value: MockInviteRepository(delay: Duration.zero)),
         ],
         child: MaterialApp(
+          theme: AppTheme.light, // the real theme catches layout bugs
           home: picker == null
               ? StudentProfileScreen(studentId: id, initialTab: tab)
               : StudentProfileScreen(
@@ -251,6 +253,12 @@ void main() {
 
       await openTab(tester, 'Materials');
       expect(find.text('Files'), findsOneWidget);
+      // The Upload button sits next to "Files" on screen, not pushed off.
+      final upload = tester.getRect(find.text('Upload'));
+      final files = tester.getRect(find.text('Files'));
+      expect(upload.right, lessThanOrEqualTo(800));
+      expect((upload.center.dy - files.center.dy).abs(), lessThan(10));
+      expect(files.width, greaterThan(files.height)); // horizontal text
       expect(find.text('Pinyin Tone Chart'), findsOneWidget);
       expect(find.text('Tone chart'), findsNothing); // Aisyah's
     });

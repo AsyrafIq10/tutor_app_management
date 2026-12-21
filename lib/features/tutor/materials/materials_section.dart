@@ -195,6 +195,7 @@ class _MaterialsSectionState extends State<MaterialsSection> {
                       color: AppColors.textDark)),
             ),
             FilledButton.tonalIcon(
+              style: AppTheme.compactPill,
               onPressed: _add,
               icon: const Icon(Icons.upload_outlined, size: 18),
               label: const Text('Upload'),
