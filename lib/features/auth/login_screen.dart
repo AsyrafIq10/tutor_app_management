@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme/app_theme.dart';
@@ -144,6 +145,19 @@ class _LoginScreenState extends State<LoginScreen> {
                             strokeWidth: 2.5, color: Colors.white),
                       )
                           : const Text('Sign in'),
+                    ),
+                    const SizedBox(height: 16),
+                    // FR-02: first time? Create a login with the tutor's code.
+                    Center(
+                      child: TextButton(
+                        onPressed: auth.loading
+                            ? null
+                            : () {
+                                auth.clearError();
+                                context.go('/join');
+                              },
+                        child: const Text('New student? Use invite code'),
+                      ),
                     ),
                   ],
                 ),

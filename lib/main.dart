@@ -10,6 +10,7 @@ import 'data/attendance_repository.dart';
 import 'data/class_repository.dart';
 import 'data/firestore/firestore_repositories.dart';
 import 'data/payment_repository.dart';
+import 'data/invite_repository.dart';
 import 'data/progress_repository.dart';
 import 'data/sample_data.dart';
 import 'data/student_repository.dart';
@@ -56,6 +57,11 @@ Future<void> main() async {
           create: (_) => useMockData
               ? MockAttendanceRepository()
               : FirestoreAttendanceRepository(db),
+        ),
+        Provider<InviteRepository>(
+          create: (_) => useMockData
+              ? MockInviteRepository()
+              : FirestoreInviteRepository(db),
         ),
         Provider<ProgressRepository>(
           create: (_) => useMockData

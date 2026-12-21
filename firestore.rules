@@ -7,14 +7,15 @@ rules_version = '2';
 //
 // - The tutor can read everything and write business data.
 // - A student can read only their own data (read-only role).
-// - Nobody can create or change a users document from the app, so nobody
-//   can give themselves a role. Accounts are created by the tutor through
-//   a Cloud Function (FR-02) or in the Firebase Console; both use the
-//   Admin SDK, which these rules do not limit.
+// - Nobody can give themselves a role. The only users document the app
+//   may write is a NEW account's own Student profile, in the same write
+//   that uses up a valid invite code from the tutor (FR-02, see invites).
+//   The Firebase Console (Admin SDK) is not limited by these rules.
 // - Anything not listed here is denied.
 //
 // Planned collections (the app still uses mock data for most of them):
 //   users/{uid}                          role, name, email, studentId?
+//   invites/{code}                       studentId, studentName, expiresAt, used
 //   students/{studentId}                 name, monthlyFee, dueDay, ...
 //   classes/{classId}                    studentIds, start, end, ...
 //   classes/{classId}/attendance/{studentId}   status
@@ -68,11 +69,81 @@ service cloud.firestore {
           && data.dueDay is int && data.dueDay >= 1 && data.dueDay <= 28;
     }
 
+    function invitePath(code) {
+      return /databases/$(database)/documents/invites/$(code);
+    }
+
     // ---- Accounts and roles ----
     match /users/{uid} {
       allow read: if (signedIn() && request.auth.uid == uid) || isTutor();
-      // No app writes: roles can only be set with the Admin SDK.
-      allow write: if false;
+
+      // FR-02: a new account links itself to a student with an invite code.
+      // Allowed only when ALL of these hold:
+      // - it is the user's own document and it does not exist yet (create);
+      // - the role is Student (never Tutor) and only these fields are set;
+      // - the invite, BEFORE this write, was unused and not expired;
+      // - the same write marks that invite used by this user;
+      // - the studentId and name come from the invite, not from the user.
+      allow create: if signedIn() && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(
+                 ['role', 'name', 'email', 'studentId', 'inviteCode'])
+          && request.resource.data.role == 'Student'
+          && request.resource.data.inviteCode is string
+          && inviteIsOpen(request.resource.data.inviteCode)
+          && usedByMeAfter(request.resource.data.inviteCode)
+          && request.resource.data.studentId
+               == get(invitePath(request.resource.data.inviteCode)).data.studentId
+          && request.resource.data.name
+               == get(invitePath(request.resource.data.inviteCode)).data.studentName;
+
+      // Changing or deleting roles: Firebase Console (Admin SDK) only.
+      allow update, delete: if false;
+    }
+
+    // True when the invite exists, is unused and has not expired (as it was
+    // before the current write).
+    function inviteIsOpen(code) {
+      return exists(invitePath(code))
+          && get(invitePath(code)).data.used == false
+          && request.time < get(invitePath(code)).data.expiresAt;
+    }
+
+    // True when, after the current write, the invite is used by this user.
+    function usedByMeAfter(code) {
+      return getAfter(invitePath(code)).data.used == true
+          && getAfter(invitePath(code)).data.usedBy == request.auth.uid;
+    }
+
+    // ---- Invite codes (FR-02) ----
+    // The tutor makes a code for one student; the student uses it once to
+    // create their own login. The code itself is the secret (31^8 options),
+    // so a signed-in user may read ONE invite by its code but never list them.
+    match /invites/{code} {
+      allow get: if signedIn();
+      allow list: if isTutor();
+
+      allow create: if isTutor()
+          && request.resource.data.used == false
+          && request.resource.data.studentId is string
+          && exists(/databases/$(database)/documents/students/$(request.resource.data.studentId))
+          && request.resource.data.studentName is string
+          && request.resource.data.expiresAt is timestamp
+          && request.resource.data.expiresAt > request.time;
+
+      // Using the code: only a brand-new account (no users document before
+      // this write) that creates its Student profile in the same write.
+      allow update: if signedIn()
+          && resource.data.used == false
+          && request.time < resource.data.expiresAt
+          && request.resource.data.diff(resource.data).affectedKeys()
+                 .hasOnly(['used', 'usedBy', 'usedAt'])
+          && request.resource.data.used == true
+          && request.resource.data.usedBy == request.auth.uid
+          && !exists(profilePath())
+          && getAfter(profilePath()).data.inviteCode == code;
+
+      // The tutor can cancel a code (also done when making a new one).
+      allow delete: if isTutor();
     }
 
     // ---- Students (FR-03 to FR-05) ----
