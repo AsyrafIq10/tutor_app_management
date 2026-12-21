@@ -300,6 +300,7 @@ class FirestoreProgressRepository implements ProgressRepository {
       studentId: entry.studentId,
       lessonDate: entry.lessonDate,
       note: entry.note,
+      title: entry.title,
       createdAt: entry.createdAt,
     );
     await writeOrQueue(ref.set(FirestoreMappers.progressToMap(saved)), writeWait);

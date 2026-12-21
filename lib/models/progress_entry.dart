@@ -6,6 +6,7 @@ class ProgressEntry {
     required this.lessonDate,
     required this.note,
     required this.createdAt,
+    this.title = '',
   });
 
   final String id;
@@ -13,6 +14,9 @@ class ProgressEntry {
   final DateTime lessonDate;
   final String note;
   final DateTime createdAt;
+
+  /// Optional short title, e.g. "Tones & greetings" ('' when not given).
+  final String title;
 
   /// FR-15 / FR-16: entries in date order (oldest lesson first), only for
   /// [studentId] when given.

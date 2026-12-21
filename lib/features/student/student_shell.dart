@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../data/attendance_repository.dart';
 import '../../data/class_repository.dart';
+import '../../data/material_repository.dart';
 import '../../data/payment_repository.dart';
 import '../../data/progress_repository.dart';
 import '../../data/student_repository.dart';
@@ -98,6 +99,7 @@ class _StudentPortalScopeState extends State<StudentPortalScope> {
     attendance: context.read<AttendanceRepository>(),
     payments: context.read<PaymentRepository>(),
     progress: context.read<ProgressRepository>(),
+    materials: context.read<MaterialRepository>(),
     clock: widget.clock,
   );
 

@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -11,6 +12,7 @@ import 'data/class_repository.dart';
 import 'data/firestore/firestore_repositories.dart';
 import 'data/payment_repository.dart';
 import 'data/invite_repository.dart';
+import 'data/material_repository.dart';
 import 'data/progress_repository.dart';
 import 'data/sample_data.dart';
 import 'data/student_repository.dart';
@@ -57,6 +59,11 @@ Future<void> main() async {
           create: (_) => useMockData
               ? MockAttendanceRepository()
               : FirestoreAttendanceRepository(db),
+        ),
+        Provider<MaterialRepository>(
+          create: (_) => useMockData
+              ? MockMaterialRepository()
+              : FirestoreMaterialRepository(db, FirebaseStorage.instance),
         ),
         Provider<InviteRepository>(
           create: (_) => useMockData

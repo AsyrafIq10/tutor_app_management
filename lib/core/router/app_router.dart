@@ -5,6 +5,7 @@ import '../../features/auth/auth_provider.dart';
 import '../../features/auth/join_screen.dart';
 import '../../features/auth/login_screen.dart';
 import '../../features/student/student_home_screen.dart';
+import '../../features/student/student_materials_screen.dart';
 import '../../features/student/student_payment_screen.dart';
 import '../../features/student/student_progress_screen.dart';
 import '../../features/student/student_schedule_screen.dart';
@@ -175,10 +176,7 @@ GoRouter createRouter(AuthProvider auth, {DateTime Function()? clock}) {
           StatefulShellBranch(routes: [
             GoRoute(
               path: StudentRoutes.materials,
-              builder: (_, _) => const ComingSoonScreen(
-                title: 'Materials',
-                icon: Icons.folder_open_outlined,
-              ),
+              builder: (_, _) => const StudentMaterialsScreen(),
             ),
           ]),
           StatefulShellBranch(routes: [

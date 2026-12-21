@@ -57,49 +57,55 @@ void main() {
     testWidgets('shows only this student\'s notes, newest lesson first',
         (tester) async {
       await _pump(tester);
-      final cards = tester
+      final notes = tester
           .widgetList<Text>(find.byType(Text))
           .map((t) => t.data ?? '')
-          .where((t) => t.contains('Tones') || t.contains('greetings'))
+          .where((t) => t.startsWith('Tones') || t.startsWith('Learned'))
           .toList();
-      expect(cards.first, contains('Tones much better today'));
-      expect(cards.last, contains('greetings'));
+      expect(notes.first, 'Tones & greetings'); // newest: title first
+      expect(notes.last, startsWith('Learned greetings')); // oldest note
       expect(find.textContaining('measure words'), findsNothing); // Daniel's
-      expect(find.text('Sun, 20 Dec 2026'), findsOneWidget); // 1 day ago
+      expect(find.text('20 Dec 2026'), findsOneWidget); // 1 day ago
+      expect(find.text('Progress'), findsOneWidget);
     });
 
     testWidgets('add a note: empty is refused, then saved and shown first',
         (tester) async {
       final repo = await _pump(tester);
-      await tester.tap(find.text('Add note'));
+      await tester.tap(find.text('Add entry'));
       await tester.pumpAndSettle();
-      expect(find.text('Progress note for Aisyah Rahman'), findsOneWidget);
+      expect(find.text('Progress entry for Aisyah Rahman'), findsOneWidget);
       expect(find.text('Monday, 21 December 2026'), findsOneWidget);
       expect(find.text('Notes cannot be edited or deleted after saving.'),
           findsOneWidget);
 
-      await tester.enterText(find.byType(TextFormField), '   ');
-      await tester.tap(find.text('Save note'));
+      final title = find.byType(TextFormField).at(0);
+      final note = find.byType(TextFormField).at(1);
+      await tester.enterText(note, '   ');
+      await tester.tap(find.text('Save entry'));
       await tester.pumpAndSettle();
       expect(find.text('Write a progress note'), findsOneWidget);
 
-      await tester.enterText(
-          find.byType(TextFormField), '  Wrote 10 new characters.  ');
-      await tester.tap(find.text('Save note'));
+      await tester.enterText(title, ' Characters ');
+      await tester.enterText(note, '  Wrote 10 new characters.  ');
+      await tester.tap(find.text('Save entry'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Progress note saved'), findsOneWidget);
+      expect(find.text('Progress entry saved'), findsOneWidget);
+      expect(find.text('Characters'), findsOneWidget);
       expect(find.text('Wrote 10 new characters.'), findsOneWidget);
       final saved = await tester.runAsync(() => repo.fetchForStudent('s3'));
       final mine = saved!.firstWhere((e) => e.note.startsWith('Wrote'));
       expect(mine.note, 'Wrote 10 new characters.'); // trimmed
+      expect(mine.title, 'Characters');
       expect(mine.lessonDate, DateTime(2026, 12, 21));
       expect(mine.createdAt, _now());
     });
 
-    testWidgets('read-only (student view) has no "Add note"', (tester) async {
+    testWidgets('read-only (student view) has no "Add entry"',
+        (tester) async {
       await _pump(tester, readOnly: true);
-      expect(find.text('Add note'), findsNothing);
+      expect(find.text('Add entry'), findsNothing);
       expect(find.textContaining('Tones much better today'), findsOneWidget);
     });
 
@@ -125,7 +131,10 @@ void main() {
 
       final map = FirestoreMappers.progressToMap(saved);
       expect(map.keys,
-          unorderedEquals(['studentId', 'lessonDate', 'note', 'createdAt']));
+          unorderedEquals(
+              ['studentId', 'lessonDate', 'note', 'title', 'createdAt']));
+      expect(FirestoreMappers.progressFromMap('x', {'note': 'old'}).title, '',
+          reason: 'older notes have no title');
     });
   });
 }

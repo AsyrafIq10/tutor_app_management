@@ -68,7 +68,7 @@ class _ProgressNotesState extends State<ProgressNotes> {
     if (saved == null || !mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(const SnackBar(content: Text('Progress note saved')));
+      ..showSnackBar(const SnackBar(content: Text('Progress entry saved')));
     _reload();
   }
 
@@ -82,7 +82,7 @@ class _ProgressNotesState extends State<ProgressNotes> {
           children: [
             Expanded(
               child: Text(
-                'Progress notes',
+                'Progress',
                 style: text.titleMedium?.copyWith(
                   fontWeight: FontWeight.w700,
                   color: AppColors.textDark,
@@ -90,10 +90,10 @@ class _ProgressNotesState extends State<ProgressNotes> {
               ),
             ),
             if (!widget.readOnly)
-              TextButton.icon(
+              FilledButton.tonalIcon(
                 onPressed: _add,
                 icon: const Icon(Icons.add, size: 18),
-                label: const Text('Add note'),
+                label: const Text('Add entry'),
               ),
           ],
         ),
@@ -128,7 +128,11 @@ class _ProgressNotesState extends State<ProgressNotes> {
               );
             }
             return Column(
-              children: [for (final n in notes) ProgressNoteCard(entry: n)],
+              children: [
+                for (var i = 0; i < notes.length; i++)
+                  ProgressNoteCard(
+                      entry: notes[i], isLast: i == notes.length - 1),
+              ],
             );
           },
         ),
@@ -137,41 +141,81 @@ class _ProgressNotesState extends State<ProgressNotes> {
   }
 }
 
-/// One progress note: lesson date and text. Also used on the student tabs.
+/// One progress note as a timeline item: dot and line on the left, then
+/// the lesson date, optional title and note. Also used on the student tabs.
 class ProgressNoteCard extends StatelessWidget {
-  const ProgressNoteCard({super.key, required this.entry});
+  const ProgressNoteCard({super.key, required this.entry, this.isLast = false});
+
   final ProgressEntry entry;
+
+  /// The last item has no line going down.
+  final bool isLast;
 
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    return Card(
-      margin: const EdgeInsets.only(bottom: 8),
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            width: 24,
+            child: Column(
               children: [
-                const Icon(Icons.event_note_outlined,
-                    size: 18, color: AppColors.primary),
-                const SizedBox(width: 6),
-                Text(
-                  DateFormat('EEE, d MMM yyyy', 'en_US')
-                      .format(entry.lessonDate),
-                  style: text.labelLarge?.copyWith(
-                    color: AppColors.primary,
-                    fontWeight: FontWeight.w600,
+                const SizedBox(height: 18),
+                Container(
+                  width: 12,
+                  height: 12,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: AppColors.card,
+                    border: Border.all(color: AppColors.primary, width: 2),
                   ),
                 ),
+                if (!isLast)
+                  Expanded(
+                    child: Container(width: 2, color: AppColors.mint),
+                  ),
               ],
             ),
-            const SizedBox(height: 6),
-            Text(entry.note,
-                style: text.bodyMedium?.copyWith(color: AppColors.textDark)),
-          ],
-        ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Card(
+              margin: const EdgeInsets.only(bottom: 12),
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      DateFormat('d MMM yyyy', 'en_US')
+                          .format(entry.lessonDate),
+                      style: text.labelMedium?.copyWith(
+                        color: AppColors.primary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    if (entry.title.trim().isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        entry.title,
+                        style: text.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textDark,
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 4),
+                    Text(entry.note,
+                        style: text.bodyMedium
+                            ?.copyWith(color: AppColors.textMuted)),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -192,6 +236,7 @@ class _AddNoteSheetState extends State<_AddNoteSheet> {
   static const maxLength = 1000;
 
   final _formKey = GlobalKey<FormState>();
+  final _title = TextEditingController();
   final _note = TextEditingController();
   late DateTime _lessonDate;
   bool _saving = false;
@@ -205,6 +250,7 @@ class _AddNoteSheetState extends State<_AddNoteSheet> {
 
   @override
   void dispose() {
+    _title.dispose();
     _note.dispose();
     super.dispose();
   }
@@ -233,6 +279,7 @@ class _AddNoteSheetState extends State<_AddNoteSheet> {
               studentId: widget.student.id,
               lessonDate: _lessonDate,
               note: _note.text.trim(),
+              title: _title.text.trim(),
               createdAt: widget.now(),
             ),
           );
@@ -261,7 +308,7 @@ class _AddNoteSheetState extends State<_AddNoteSheet> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                'Progress note for ${widget.student.name}',
+                'Progress entry for ${widget.student.name}',
                 style: text.titleMedium?.copyWith(
                   fontWeight: FontWeight.w700,
                   color: AppColors.textDark,
@@ -283,9 +330,20 @@ class _AddNoteSheetState extends State<_AddNoteSheet> {
               ),
               const SizedBox(height: 16),
               TextFormField(
+                controller: _title,
+                enabled: !_saving,
+                maxLength: 60,
+                textCapitalization: TextCapitalization.sentences,
+                textInputAction: TextInputAction.next,
+                decoration: const InputDecoration(
+                  labelText: 'Title (optional)',
+                  hintText: 'e.g. Tones & greetings',
+                ),
+              ),
+              const SizedBox(height: 8),
+              TextFormField(
                 controller: _note,
                 enabled: !_saving,
-                autofocus: true,
                 minLines: 4,
                 maxLines: 8,
                 maxLength: maxLength,
@@ -310,7 +368,7 @@ class _AddNoteSheetState extends State<_AddNoteSheet> {
                         height: 22,
                         child: CircularProgressIndicator(strokeWidth: 2.5),
                       )
-                    : const Text('Save note'),
+                    : const Text('Save entry'),
               ),
             ],
           ),

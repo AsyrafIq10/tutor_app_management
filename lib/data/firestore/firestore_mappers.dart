@@ -28,6 +28,7 @@ class FirestoreMappers {
         'dueDay': s.dueDay,
         'createdAt': Timestamp.fromDate(s.createdAt),
         'notes': s.notes,
+        'email': s.email,
         'isActive': s.isActive,
       };
 
@@ -42,6 +43,7 @@ class FirestoreMappers {
         dueDay: (_int(d['dueDay']) ?? 1).clamp(1, 28),
         createdAt: _date(d['createdAt']) ?? DateTime(2026, 1, 1),
         notes: d['notes'] as String? ?? '',
+        email: d['email'] as String? ?? '',
         isActive: d['isActive'] as bool? ?? true,
       );
 
@@ -131,6 +133,7 @@ class FirestoreMappers {
         'studentId': e.studentId,
         'lessonDate': Timestamp.fromDate(e.lessonDate),
         'note': e.note,
+        'title': e.title,
         'createdAt': Timestamp.fromDate(e.createdAt),
       };
 
@@ -141,6 +144,7 @@ class FirestoreMappers {
       studentId: d['studentId'] as String? ?? '',
       lessonDate: lesson,
       note: d['note'] as String? ?? '',
+      title: d['title'] as String? ?? '',
       createdAt: _date(d['createdAt']) ?? lesson,
     );
   }
