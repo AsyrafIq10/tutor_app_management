@@ -5,10 +5,12 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../models/attendance.dart';
 import '../../models/class_session.dart';
 import '../../models/payment.dart';
+import '../../models/progress_entry.dart';
 import '../../models/student.dart';
 import '../attendance_repository.dart';
 import '../class_repository.dart';
 import '../payment_repository.dart';
+import '../progress_repository.dart';
 import '../student_repository.dart';
 import 'firestore_mappers.dart';
 
@@ -19,6 +21,7 @@ class FirestorePaths {
   static const classes = 'classes';
   static const attendance = 'attendance';
   static const payments = 'payments';
+  static const progress = 'progress';
 }
 
 /// Firestore keeps a write made offline on the phone and sends it when the
@@ -266,4 +269,40 @@ class FirestorePaymentRepository implements PaymentRepository {
 
   @override
   Future<void> delete(String id) => writeOrQueue(_col.doc(id).delete(), writeWait);
+}
+
+// ---- Progress notes ----
+
+class FirestoreProgressRepository implements ProgressRepository {
+  FirestoreProgressRepository(this._db, {this.writeWait = defaultWriteWait});
+
+  final FirebaseFirestore _db;
+  final Duration writeWait;
+
+  CollectionReference<Map<String, dynamic>> get _col =>
+      _db.collection(FirestorePaths.progress);
+
+  /// Filtered by studentId, so a student may run it for their own notes.
+  @override
+  Future<List<ProgressEntry>> fetchForStudent(String studentId) async {
+    final snap = await _col.where('studentId', isEqualTo: studentId).get();
+    return [
+      for (final d in snap.docs)
+        FirestoreMappers.progressFromMap(d.id, d.data()),
+    ];
+  }
+
+  @override
+  Future<ProgressEntry> add(ProgressEntry entry) async {
+    final ref = _col.doc();
+    final saved = ProgressEntry(
+      id: ref.id,
+      studentId: entry.studentId,
+      lessonDate: entry.lessonDate,
+      note: entry.note,
+      createdAt: entry.createdAt,
+    );
+    await writeOrQueue(ref.set(FirestoreMappers.progressToMap(saved)), writeWait);
+    return saved;
+  }
 }

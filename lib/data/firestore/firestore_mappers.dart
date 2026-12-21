@@ -4,6 +4,7 @@ import '../../models/attendance.dart';
 import '../../models/class_session.dart';
 import '../../models/enums.dart';
 import '../../models/payment.dart';
+import '../../models/progress_entry.dart';
 import '../../models/student.dart';
 
 /// Converts the plain model classes to and from Firestore documents.
@@ -121,6 +122,26 @@ class FirestoreMappers {
       isDeposit: d['isDeposit'] as bool? ?? false,
       receiptPath: d['receiptLocalPath'] as String?,
       note: d['note'] as String? ?? '',
+    );
+  }
+
+  // ---- Progress notes: progress/{entryId} (append-only) ----
+
+  static Map<String, dynamic> progressToMap(ProgressEntry e) => {
+        'studentId': e.studentId,
+        'lessonDate': Timestamp.fromDate(e.lessonDate),
+        'note': e.note,
+        'createdAt': Timestamp.fromDate(e.createdAt),
+      };
+
+  static ProgressEntry progressFromMap(String id, Map<String, dynamic> d) {
+    final lesson = _date(d['lessonDate']) ?? DateTime(2026, 1, 1);
+    return ProgressEntry(
+      id: id,
+      studentId: d['studentId'] as String? ?? '',
+      lessonDate: lesson,
+      note: d['note'] as String? ?? '',
+      createdAt: _date(d['createdAt']) ?? lesson,
     );
   }
 

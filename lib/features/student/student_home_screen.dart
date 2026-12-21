@@ -15,10 +15,12 @@ import '../../models/class_session.dart';
 import '../../models/payment.dart';
 import '../auth/auth_provider.dart';
 import '../tutor/payments/payment_status_chip.dart';
+import '../tutor/progress/progress_notes.dart';
 import 'student_portal_provider.dart';
 
 /// The student's own read-only view (FR-01 Student role): this month's
-/// fee, upcoming classes, attendance and payment history.
+/// fee, upcoming classes, attendance, progress notes (FR-16) and payment
+/// history.
 class StudentHomeScreen extends StatelessWidget {
   const StudentHomeScreen({super.key, this.clock});
 
@@ -36,13 +38,15 @@ class StudentHomeScreen extends StatelessWidget {
         payments: context.read<PaymentRepository>(),
         clock: clock,
       ),
-      child: const _StudentHomeView(),
+      child: _StudentHomeView(clock: clock),
     );
   }
 }
 
 class _StudentHomeView extends StatefulWidget {
-  const _StudentHomeView();
+  const _StudentHomeView({this.clock});
+
+  final DateTime Function()? clock;
 
   @override
   State<_StudentHomeView> createState() => _StudentHomeViewState();
@@ -172,6 +176,12 @@ class _StudentHomeViewState extends State<_StudentHomeView> {
                 attendance: portal.attendanceFor(c.id),
               ),
           ],
+          gap,
+          ProgressNotes(
+            student: student,
+            readOnly: true,
+            clock: widget.clock,
+          ),
           gap,
           Text('Payment history', style: heading),
           const SizedBox(height: 8),
