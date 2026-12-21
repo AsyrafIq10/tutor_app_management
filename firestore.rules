@@ -22,6 +22,7 @@ rules_version = '2';
 //   payments/{paymentId}                 studentId, amount, year, month, method
 //   progress/{entryId}                   studentId, note (append-only)
 //   materials/{materialId}               studentIds, kind, title, storagePath | youtubeUrl
+//   aiUsage/{uid_date}                   count (chatbot daily limit, server only)
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -214,6 +215,13 @@ service cloud.firestore {
       allow create, update: if isTutor()
           && validMaterial(materialId, request.resource.data);
       allow delete: if isTutor();
+    }
+
+    // NFR-AI-03: the aiProxy Cloud Function counts chatbot questions here
+    // with the Admin SDK. No app, not even the tutor's, may read or change
+    // the count (so the daily limit cannot be reset from a phone).
+    match /aiUsage/{usageId} {
+      allow read, write: if false;
     }
   }
 }

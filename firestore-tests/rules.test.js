@@ -475,6 +475,18 @@ describe('FR-13 material entries (Firestore)', () => {
   });
 });
 
+describe('NFR-AI-03 chatbot usage counts are server only', () => {
+  test('nobody can read, reset or write the daily count from the app', async () => {
+    await env.withSecurityRulesDisabled((ctx) =>
+      setDoc(doc(ctx.firestore(), 'aiUsage/tutor_2026-12-22'), { uid: 'tutor', count: 50 }));
+    for (const db of [tutor(), aisyah(), guest()]) {
+      await assertFails(getDoc(doc(db, 'aiUsage/tutor_2026-12-22')));
+      await assertFails(setDoc(doc(db, 'aiUsage/tutor_2026-12-22'), { uid: 'tutor', count: 0 }));
+      await assertFails(deleteDoc(doc(db, 'aiUsage/tutor_2026-12-22')));
+    }
+  });
+});
+
 describe('FR-14 material files (Storage, TC-52)', () => {
   const bytes = new Uint8Array([37, 80, 68, 70]); // "%PDF"
   const pdf = { contentType: 'application/pdf' };
