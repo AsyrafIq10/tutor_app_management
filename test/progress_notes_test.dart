@@ -1,6 +1,7 @@
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tutor_app_management/core/theme/app_theme.dart';
 import 'package:provider/provider.dart';
 import 'package:tutor_app_management/data/firestore/firestore_mappers.dart';
 import 'package:tutor_app_management/data/firestore/firestore_repositories.dart';
@@ -40,6 +41,7 @@ Future<MockProgressRepository> _pump(WidgetTester tester,
   await tester.pumpWidget(Provider<ProgressRepository>.value(
     value: repo,
     child: MaterialApp(
+          theme: AppTheme.light, // the real theme catches layout bugs
       home: Scaffold(
         body: SingleChildScrollView(
           child: ProgressNotes(

@@ -91,6 +91,7 @@ class _ProgressNotesState extends State<ProgressNotes> {
             ),
             if (!widget.readOnly)
               FilledButton.tonalIcon(
+                style: AppTheme.compactPill,
                 onPressed: _add,
                 icon: const Icon(Icons.add, size: 18),
                 label: const Text('Add entry'),
