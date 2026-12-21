@@ -11,6 +11,7 @@ import '../../features/student/student_progress_screen.dart';
 import '../../features/student/student_schedule_screen.dart';
 import '../../features/student/student_shell.dart';
 import '../../features/tutor/attendance/attendance_screen.dart';
+import '../../features/tutor/chatbot/chatbot_screen.dart';
 import '../../features/tutor/home/tutor_home_screen.dart';
 import '../../features/tutor/payments/payment_form_screen.dart';
 import '../../features/tutor/payments/payments_screen.dart';
@@ -22,7 +23,6 @@ import '../../features/tutor/students/students_screen.dart';
 import '../../features/tutor/tutor_shell.dart';
 import '../../models/app_user.dart';
 import '../../models/payment.dart';
-import '../widgets/coming_soon.dart';
 
 /// Paths used by the tutor area, so screens don't repeat string literals.
 class TutorRoutes {
@@ -221,10 +221,7 @@ GoRouter createRouter(AuthProvider auth, {DateTime Function()? clock}) {
           StatefulShellBranch(routes: [
             GoRoute(
               path: TutorRoutes.chatbot,
-              builder: (_, _) => const ComingSoonScreen(
-                title: 'Chatbot',
-                icon: Icons.smart_toy_outlined,
-              ),
+              builder: (_, _) => const ChatbotScreen(),
             ),
           ]),
         ],

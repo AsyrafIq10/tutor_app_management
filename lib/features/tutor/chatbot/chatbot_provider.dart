@@ -3,7 +3,6 @@ import 'package:intl/intl.dart';
 
 import '../../../core/utils/formatters.dart';
 import '../../../data/ai_repository.dart';
-import '../../../models/class_session.dart';
 import '../../../models/payment.dart';
 import '../../../models/student.dart';
 import 'ai_request.dart';
@@ -35,19 +34,20 @@ class ChatbotProvider extends ChangeNotifier {
   AiException? get error => _error;
   bool get canRetry => _error != null && _lastRequest != null && !_sending;
 
-  Future<void> send(
-    String question, {
-    required Iterable<ClassSession> classes,
-    required Iterable<Student> students,
-  }) async {
+  Future<void> send(String question) async {
     if (question.trim().isEmpty || _sending) return;
-    final request = AiRequestBuilder.build(
-      question: question,
-      classes: classes,
-      students: students,
-    );
+    final request = AiRequestBuilder.build(question: question);
     _messages.add(ChatMessage(ChatRole.user, question.trim()));
     await _ask(request);
+  }
+
+  /// Starts a new, empty chat.
+  void clear() {
+    if (_sending) return;
+    _messages.clear();
+    _error = null;
+    _lastRequest = null;
+    notifyListeners();
   }
 
   /// Sends the last question again after an error.

@@ -1,71 +1,27 @@
-import 'package:intl/intl.dart';
-
-import '../../../models/class_session.dart';
-import '../../../models/student.dart';
-
-/// What the app sends to the `aiProxy` Cloud Function.
-/// The Gemini key lives only on the server, never in the app.
+/// What the app sends to the `aiProxy` Cloud Function: only the question.
+/// The function reads the schedule and payments itself, checks that the
+/// caller is the tutor, and hides student names from Gemini. The Gemini
+/// key lives only on the server, never in the app (NFR-AI-01).
 class AiRequest {
-  const AiRequest({
-    required this.systemPrompt,
-    required this.question,
-    required this.schedule,
-  });
+  const AiRequest({required this.question});
 
-  final String systemPrompt;
   final String question;
 
-  /// Only schedule fields (FR-AI-01). No phone numbers, fees or notes.
-  final List<Map<String, Object>> schedule;
-
-  Map<String, Object> toJson() => {
-        'systemPrompt': systemPrompt,
-        'question': question,
-        'schedule': schedule,
-      };
+  Map<String, Object> toJson() => {'question': question};
 }
 
 /// Builds [AiRequest]s. Kept free of Flutter so it can be unit tested.
 class AiRequestBuilder {
-  static const systemPrompt =
-      'You are the TutorIQ assistant for an independent Mandarin tutor. '
-      'Answer only from the schedule data provided. '
-      'If the answer is not in the data, say you do not know. '
-      'Keep answers short and friendly.';
+  /// Same limit as the server (NFR-AI-03).
+  static const maxQuestionLength = 300;
 
-  static final _time = DateFormat('yyyy-MM-dd HH:mm');
-
-  /// NFR-AI-04: builds the request with only the fields the AI needs.
-  static AiRequest build({
-    required String question,
-    required Iterable<ClassSession> classes,
-    required Iterable<Student> students,
-  }) {
-    final names = {for (final s in students) s.id: s.name};
-    return AiRequest(
-      systemPrompt: systemPrompt,
-      question: PiiScrubber.scrub(question.trim()),
-      schedule: [
-        for (final c in classes)
-          if (!c.isCancelled)
-            {
-              'title': c.title,
-              'start': _time.format(c.start),
-              'end': _time.format(c.end),
-              'type': c.type.label,
-              'location': c.location,
-              'students': [
-                for (final id in c.studentIds)
-                  if (names[id] != null) names[id]!,
-              ],
-            },
-      ],
-    );
-  }
+  /// NFR-AI-04: phone and IC numbers never leave the phone.
+  static AiRequest build({required String question}) =>
+      AiRequest(question: PiiScrubber.scrub(question.trim()));
 }
 
 /// NFR-AI-04: removes phone numbers and Malaysian IC numbers from text
-/// before it leaves the phone.
+/// before it leaves the phone. The server does the same again.
 class PiiScrubber {
   static const phoneMask = '[phone removed]';
   static const icMask = '[IC removed]';

@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
@@ -7,6 +8,7 @@ import 'package:provider/provider.dart';
 
 import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
+import 'data/ai_repository.dart';
 import 'data/attendance_repository.dart';
 import 'data/class_repository.dart';
 import 'data/firestore/firestore_repositories.dart';
@@ -64,6 +66,12 @@ Future<void> main() async {
           create: (_) => useMockData
               ? MockMaterialRepository()
               : FirestoreMaterialRepository(db, FirebaseStorage.instance),
+        ),
+        Provider<AiRepository>(
+          create: (_) => useMockData
+              ? MockAiRepository()
+              : FunctionsAiRepository(
+                  FirebaseFunctions.instanceFor(region: 'asia-southeast1')),
         ),
         Provider<InviteRepository>(
           create: (_) => useMockData
