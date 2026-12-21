@@ -11,6 +11,7 @@ import '../../../core/widgets/initials_avatar.dart';
 import '../../../core/widgets/status_chip.dart';
 import '../payments/payment_history.dart';
 import '../progress/progress_notes.dart';
+import 'app_access_card.dart';
 import 'students_provider.dart';
 
 /// Student profile with payment history (FR-11) and progress notes
@@ -107,6 +108,8 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
               child: _InfoRow(Icons.notes_outlined, 'Notes', student.notes),
             ),
           ],
+          const SizedBox(height: 20),
+          AppAccessCard(student: student),
           const SizedBox(height: 20),
           ProgressNotes(student: student),
           const SizedBox(height: 20),

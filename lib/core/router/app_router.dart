@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../features/auth/auth_provider.dart';
+import '../../features/auth/join_screen.dart';
 import '../../features/auth/login_screen.dart';
 import '../../features/student/student_home_screen.dart';
 import '../../features/tutor/attendance/attendance_screen.dart';
@@ -60,14 +61,17 @@ String? redirectFor(AuthStatus status, AppUser? user, String location) {
     return location == '/splash' ? null : '/splash';
   }
   if (status == AuthStatus.unauthenticated || user == null) {
-    return location == '/login' ? null : '/login';
+    // FR-02: new students may open the invite sign-up page.
+    return location == '/login' || location == '/join' ? null : '/login';
   }
 
   // Authenticated: send each role to its own area (FR-01 acceptance:
   // a student can never reach tutor screens).
   final isTutor = user.isTutor;
   final home = isTutor ? TutorRoutes.home : '/student';
-  if (location == '/login' || location == '/splash') return home;
+  if (location == '/login' || location == '/splash' || location == '/join') {
+    return home;
+  }
   if (location.startsWith('/tutor') && !isTutor) return home;
   if (location.startsWith('/student') && isTutor) return home;
   return null;
@@ -82,6 +86,7 @@ GoRouter createRouter(AuthProvider auth) {
     routes: [
       GoRoute(path: '/splash', builder: (_, _) => const _SplashScreen()),
       GoRoute(path: '/login', builder: (_, _) => const LoginScreen()),
+      GoRoute(path: '/join', builder: (_, _) => const JoinScreen()),
       GoRoute(path: '/student', builder: (_, _) => const StudentHomeScreen()),
 
       // Full-screen tutor pages (no bottom navigation bar).

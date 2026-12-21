@@ -1,3 +1,5 @@
+import '../../models/invite.dart';
+
 class Validators {
   static final _emailRegex = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
   static final _letterRegex = RegExp(r'[A-Za-zÀ-ɏ一-鿿]');
@@ -12,6 +14,23 @@ class Validators {
 
   static String? password(String? value) {
     if ((value ?? '').isEmpty) return 'Enter your password';
+    return null;
+  }
+
+  /// FR-02: a new password (Firebase needs at least 6 characters).
+  static String? newPassword(String? value) {
+    final text = value ?? '';
+    if (text.isEmpty) return 'Choose a password';
+    if (text.length < 6) return 'Use at least 6 characters';
+    return null;
+  }
+
+  /// FR-02: "TQ-7KQ2-M9XA"; spaces, dashes and lower case are fine.
+  static String? inviteCode(String? value) {
+    if ((value ?? '').trim().isEmpty) return 'Enter your invite code';
+    if (Invite.normalize(value!) == null) {
+      return 'Check the code, e.g. TQ-7KQ2-M9XA';
+    }
     return null;
   }
 

@@ -44,6 +44,30 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
+  /// FR-02: create a student login with an invite code. On success the
+  /// router sends the new student to their home screen.
+  Future<bool> redeemInvite({
+    required String code,
+    required String email,
+    required String password,
+  }) async {
+    _loading = true;
+    _error = null;
+    notifyListeners();
+    try {
+      _user = await _service.redeemInvite(
+          code: code, email: email, password: password);
+      _status = AuthStatus.authenticated;
+      return true;
+    } on AuthException catch (e) {
+      _error = e;
+      return false;
+    } finally {
+      _loading = false;
+      notifyListeners();
+    }
+  }
+
   Future<void> signOut() async {
     await _service.signOut();
     _user = null;
