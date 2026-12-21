@@ -11,6 +11,11 @@ abstract class AttendanceRepository {
   Future<Map<String, List<AttendanceRecord>>> fetchForClasses(
       Iterable<String> classIds);
 
+  /// One student's own records in [classIds] (the student's view, which
+  /// may read only its own attendance).
+  Future<List<AttendanceRecord>> fetchForStudent(
+      String studentId, Iterable<String> classIds);
+
   /// FR-08: replaces all records of [classId] with [records], so each
   /// student has one record per class.
   Future<List<AttendanceRecord>> saveForClass(
@@ -43,6 +48,17 @@ class MockAttendanceRepository implements AttendanceRepository {
         if (_byClass[id]?.isNotEmpty ?? false)
           id: List.unmodifiable(_byClass[id]!),
     };
+  }
+
+  @override
+  Future<List<AttendanceRecord>> fetchForStudent(
+      String studentId, Iterable<String> classIds) async {
+    await Future<void>.delayed(delay);
+    return [
+      for (final id in classIds)
+        for (final r in _byClass[id] ?? const <AttendanceRecord>[])
+          if (r.studentId == studentId) r,
+    ];
   }
 
   @override

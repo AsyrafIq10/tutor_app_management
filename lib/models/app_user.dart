@@ -6,12 +6,17 @@ class AppUser {
     required this.name,
     required this.email,
     required this.role,
+    this.studentId,
   });
 
   final String uid;
   final String name;
   final String email;
   final UserRole role;
+
+  /// For a student account: the id of their students/{studentId} record,
+  /// set by the tutor in users/{uid}. Null when not linked yet.
+  final String? studentId;
 
   bool get isTutor => role == UserRole.tutor;
 
@@ -33,6 +38,10 @@ class AppUser {
       name: data['name'] as String? ?? '',
       email: data['email'] as String? ?? fallbackEmail ?? '',
       role: role,
+      studentId: switch (data['studentId']) {
+        final String id when id.trim().isNotEmpty => id.trim(),
+        _ => null,
+      },
     );
   }
 }

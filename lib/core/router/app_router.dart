@@ -27,6 +27,7 @@ class TutorRoutes {
   static const chatbot = '/tutor/chatbot';
   static const addStudent = '/tutor/add-student';
   static String student(String id) => '/tutor/student/$id';
+  static String editStudent(String id) => '/tutor/student/$id/edit';
   static const addClass = '/tutor/class/new';
   static String editClass(String id) => '/tutor/class/$id';
   static String attendance(String classId) =>
@@ -118,6 +119,11 @@ GoRouter createRouter(AuthProvider auth) {
         path: '/tutor/payment/:id',
         builder: (_, state) =>
             PaymentFormScreen(paymentId: state.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/tutor/student/:id/edit',
+        builder: (_, state) =>
+            AddStudentScreen(studentId: state.pathParameters['id']!),
       ),
       GoRoute(
         path: '/tutor/student/:id',

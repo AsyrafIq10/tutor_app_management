@@ -10,6 +10,9 @@ abstract class ClassRepository {
   /// Classes that start at or after [from] and before [to].
   Future<List<ClassSession>> fetchRange(DateTime from, DateTime to);
 
+  /// Every class [studentId] is in (the student's own view).
+  Future<List<ClassSession>> fetchForStudent(String studentId);
+
   /// The class with this id, or null if there is none.
   Future<ClassSession?> fetchById(String id);
 
@@ -46,6 +49,13 @@ class MockClassRepository implements ClassRepository {
       for (final c in _classes)
         if (!c.start.isBefore(from) && c.start.isBefore(to)) c,
     ]);
+  }
+
+  @override
+  Future<List<ClassSession>> fetchForStudent(String studentId) async {
+    await Future<void>.delayed(delay);
+    return List.unmodifiable(
+        _classes.where((c) => c.studentIds.contains(studentId)));
   }
 
   @override

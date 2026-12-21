@@ -51,6 +51,23 @@ class FirestoreStudentRepository implements StudentRepository {
   }
 
   @override
+  Future<Student?> fetchById(String id) async {
+    final snap = await _col.doc(id).get();
+    final data = snap.data();
+    return data == null ? null : FirestoreMappers.studentFromMap(snap.id, data);
+  }
+
+  @override
+  Future<Student> update(Student student) async {
+    final ref = _col.doc(student.id);
+    if (!(await ref.get()).exists) {
+      throw StateError('Student ${student.id} not found');
+    }
+    await writeOrQueue(ref.set(FirestoreMappers.studentToMap(student)), writeWait);
+    return student;
+  }
+
+  @override
   Future<Student> add(Student student) async {
     final ref = _col.doc(); // the id is made on the phone, so it works offline
     final saved = student.copyWith(id: ref.id);
@@ -82,6 +99,17 @@ class FirestoreClassRepository implements ClassRepository {
         .where('start', isGreaterThanOrEqualTo: Timestamp.fromDate(from))
         .where('start', isLessThan: Timestamp.fromDate(to))
         .get();
+    return [
+      for (final d in snap.docs) FirestoreMappers.classFromMap(d.id, d.data()),
+    ];
+  }
+
+  /// Only array-contains (no date filter), so no extra Firestore index
+  /// is needed and the rules can check the student is in each class.
+  @override
+  Future<List<ClassSession>> fetchForStudent(String studentId) async {
+    final snap =
+        await _col.where('studentIds', arrayContains: studentId).get();
     return [
       for (final d in snap.docs) FirestoreMappers.classFromMap(d.id, d.data()),
     ];
@@ -144,6 +172,21 @@ class FirestoreAttendanceRepository implements AttendanceRepository {
       for (var i = 0; i < ids.length; i++)
         if (lists[i].isNotEmpty) ids[i]: lists[i],
     };
+  }
+
+  /// Reads only classes/{id}/attendance/{studentId}: the one document a
+  /// student is allowed to read in each class.
+  @override
+  Future<List<AttendanceRecord>> fetchForStudent(
+      String studentId, Iterable<String> classIds) async {
+    final ids = classIds.toSet().toList();
+    final snaps =
+        await Future.wait(ids.map((id) => _col(id).doc(studentId).get()));
+    return [
+      for (var i = 0; i < ids.length; i++)
+        if (snaps[i].data() case final data?)
+          FirestoreMappers.attendanceFromMap(ids[i], studentId, data),
+    ];
   }
 
   /// FR-08: one document per student (the document id is the student id),
