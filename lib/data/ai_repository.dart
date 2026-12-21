@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:cloud_functions/cloud_functions.dart';
+
 import '../features/tutor/chatbot/ai_request.dart';
 
 /// Why an AI call failed. Each one has a message the chat can show.
@@ -20,10 +22,22 @@ class AiServerException extends AiException {
       : super('The assistant is not available right now. Please try again.');
 }
 
-/// TC-AI-07: too many requests (HTTP 429) or the free quota is used up.
+/// TC-AI-07: too many requests (HTTP 429) or the daily limit is reached.
 class AiRateLimitException extends AiException {
-  const AiRateLimitException()
-      : super('The assistant is busy. Please wait a minute and try again.');
+  const AiRateLimitException([String? message])
+      : super(message ??
+            'The assistant is busy. Please wait a minute and try again.');
+}
+
+/// BR-12: not logged in, or not the tutor.
+class AiNotAllowedException extends AiException {
+  const AiNotAllowedException()
+      : super('Only the tutor can use the chatbot. Please log in again.');
+}
+
+/// The server refused the question (empty or too long).
+class AiBadQuestionException extends AiException {
+  const AiBadQuestionException(super.message);
 }
 
 /// TC-AI-02: the reply could not be read.
@@ -47,13 +61,12 @@ class AiResponse {
 }
 
 /// Screens and providers depend only on this interface. The real version
-/// will call the `aiProxy` Cloud Function; the key never reaches the app.
+/// calls the `aiProxy` Cloud Function; the key never reaches the app.
 abstract class AiRepository {
   Future<AiResponse> ask(AiRequest request);
 }
 
-/// Maps a raw HTTP status from `aiProxy` to the right exception.
-/// Used by the real repository later and tested now.
+/// Maps a raw HTTP status to the right exception.
 AiException aiExceptionForStatus(int statusCode) => switch (statusCode) {
       429 => const AiRateLimitException(),
       408 || 504 => const AiTimeoutException(),
@@ -88,8 +101,58 @@ class MockAiRepository implements AiRepository {
   }
 
   static Future<Object?> _defaultHandler(AiRequest request) async => {
-        'answer': request.schedule.isEmpty
-            ? 'You have no classes in the schedule I can see.'
-            : 'You have ${request.schedule.length} class(es) in the schedule.',
+        'answer': 'This is a demo answer (mock data). The real assistant '
+            'answers about class schedules and unpaid fees.',
       };
+}
+
+/// Calls the `aiProxy` Cloud Function (Singapore region).
+class FunctionsAiRepository implements AiRepository {
+  FunctionsAiRepository(FirebaseFunctions functions)
+      : _call = ((data) async {
+          final callable = functions.httpsCallable(
+            'aiProxy',
+            options: HttpsCallableOptions(timeout: timeout),
+          );
+          return (await callable.call<Object?>(data)).data;
+        });
+
+  /// For tests: [call] stands in for the Cloud Function.
+  FunctionsAiRepository.withCaller(this._call);
+
+  /// The app waits up to 10 s for an answer (agreed instead of 5 s, because
+  /// a function's first call after a quiet period is slower). NFR-AI-02's
+  /// "90% of answers under 5 s" is still measured in testing.
+  static const timeout = Duration(seconds: 10);
+
+  final Future<Object?> Function(Map<String, Object> data) _call;
+
+  @override
+  Future<AiResponse> ask(AiRequest request) async {
+    try {
+      final data = await _call(request.toJson())
+          .timeout(timeout + const Duration(seconds: 1));
+      return AiResponse.fromJson(data);
+    } on TimeoutException {
+      throw const AiTimeoutException();
+    } on FirebaseFunctionsException catch (e) {
+      throw aiExceptionFor(e.code, e.message);
+    }
+  }
+}
+
+/// Maps an `aiProxy` error code to the message the chat shows.
+AiException aiExceptionFor(String code, String? serverMessage) {
+  final c = code.toLowerCase().replaceAll('_', '-');
+  return switch (c) {
+    'deadline-exceeded' => const AiTimeoutException(),
+    'resource-exhausted' =>
+      (serverMessage ?? '').startsWith('Daily limit')
+          ? AiRateLimitException(serverMessage)
+          : const AiRateLimitException(),
+    'permission-denied' || 'unauthenticated' => const AiNotAllowedException(),
+    'invalid-argument' =>
+      AiBadQuestionException(serverMessage ?? 'Please check your question.'),
+    _ => const AiServerException(),
+  };
 }

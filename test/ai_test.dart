@@ -1,10 +1,10 @@
 import 'dart:convert';
 
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tutor_app_management/data/ai_repository.dart';
 import 'package:tutor_app_management/features/tutor/chatbot/ai_request.dart';
 import 'package:tutor_app_management/features/tutor/chatbot/chatbot_provider.dart';
-import 'package:tutor_app_management/models/class_session.dart';
 import 'package:tutor_app_management/models/enums.dart';
 import 'package:tutor_app_management/models/payment.dart';
 import 'package:tutor_app_management/models/student.dart';
@@ -33,18 +33,6 @@ final _students = [
   _student('s5', 'Brandon Lee', '012-998 1200', active: false),
 ];
 
-final _classes = [
-  ClassSession(
-    id: 'c1',
-    title: 'HSK 1 Group',
-    start: DateTime(2026, 12, 17, 10),
-    end: DateTime(2026, 12, 17, 11),
-    type: ClassType.group,
-    location: 'Online',
-    studentIds: const ['s1', 's2'],
-  ),
-];
-
 Payment _pay(Student student) => Payment(
       id: 'p-${student.id}',
       studentId: student.id,
@@ -58,32 +46,16 @@ Payment _pay(Student student) => Payment(
 
 void main() {
   group('FR-AI-01 request building', () {
-    test('TC-AI-01 request has system prompt, question and only schedule '
-        'fields; no phone numbers', () {
-      final request = AiRequestBuilder.build(
-        question: "What is Aisyah's class schedule?",
-        classes: _classes,
-        students: _students,
-      );
-      expect(request.systemPrompt, AiRequestBuilder.systemPrompt);
-      expect(request.question, "What is Aisyah's class schedule?");
-      expect(request.schedule.single.keys,
-          unorderedEquals(['title', 'start', 'end', 'type', 'location', 'students']));
-      expect(request.schedule.single['students'], ['Aisyah Rahman', 'Daniel Lim']);
-
-      final sent = jsonEncode(request.toJson());
-      for (final s in _students) {
-        expect(sent, isNot(contains(s.phone)));
-      }
-      expect(sent, isNot(contains('Mother')));
-      expect(sent, isNot(contains('240')));
+    test('TC-AI-01 only the question is sent; the server adds the data',
+        () {
+      final request =
+          AiRequestBuilder.build(question: "  What is Aisyah's schedule? ");
+      expect(request.toJson(), {'question': "What is Aisyah's schedule?"});
     });
 
     test('TC-AI-06 phone and IC numbers typed in the question are removed', () {
       final request = AiRequestBuilder.build(
         question: 'Is 012-345 6789 or IC 900101-13-5678 free at 10:30 on 2026?',
-        classes: const [],
-        students: const [],
       );
       final sent = jsonEncode(request.toJson());
       expect(sent, isNot(contains('012-345 6789')));
@@ -93,22 +65,65 @@ void main() {
       expect(request.question, contains('10:30'));
       expect(request.question, contains('2026'));
     });
+  });
 
-    test('cancelled classes are not sent', () {
-      final request = AiRequestBuilder.build(
-        question: 'Any classes?',
-        classes: [_classes.first.copyWith(isCancelled: true)],
-        students: _students,
-      );
-      expect(request.schedule, isEmpty);
+  group('aiProxy repository', () {
+    test('sends the question and reads the answer', () async {
+      Map<String, Object>? sent;
+      final repo = FunctionsAiRepository.withCaller((data) async {
+        sent = data;
+        return {'answer': ' Daniel Lim still owes RM 240. '};
+      });
+      final res =
+          await repo.ask(AiRequestBuilder.build(question: 'Has Daniel paid?'));
+      expect(sent, {'question': 'Has Daniel paid?'});
+      expect(res.answer, 'Daniel Lim still owes RM 240.');
+    });
+
+    test('server error codes become clear messages', () async {
+      Future<AiException> errorFor(String code, [String? message]) async {
+        final repo = FunctionsAiRepository.withCaller((_) async =>
+            throw FirebaseFunctionsException(code: code, message: message ?? ''));
+        try {
+          await repo.ask(const AiRequest(question: 'x'));
+        } on AiException catch (e) {
+          return e;
+        }
+        throw TestFailure('no exception for $code');
+      }
+
+      expect(await errorFor('deadline-exceeded'), isA<AiTimeoutException>());
+      expect(await errorFor('DEADLINE_EXCEEDED'), isA<AiTimeoutException>());
+      expect((await errorFor('resource-exhausted', 'The assistant is busy.')).message,
+          contains('wait a minute'));
+      expect(
+          (await errorFor('resource-exhausted',
+                  'Daily limit of 50 questions reached. Try again tomorrow.'))
+              .message,
+          contains('Daily limit of 50'));
+      expect(await errorFor('permission-denied'), isA<AiNotAllowedException>());
+      expect(await errorFor('unauthenticated'), isA<AiNotAllowedException>());
+      expect((await errorFor('invalid-argument', 'Type a question first.')).message,
+          'Type a question first.');
+      expect(await errorFor('unavailable'), isA<AiServerException>());
+      expect(await errorFor('internal'), isA<AiServerException>());
+    });
+
+    test('a reply in the wrong shape is a format error', () async {
+      final repo = FunctionsAiRepository.withCaller((_) async => 'oops');
+      expect(() => repo.ask(const AiRequest(question: 'x')),
+          throwsA(isA<AiFormatException>()));
+    });
+
+    test('the app waits 10 seconds (agreed instead of 5)', () {
+      expect(FunctionsAiRepository.timeout, const Duration(seconds: 10));
     });
   });
 
   group('FR-AI-01 chat thread', () {
     Future<ChatbotProvider> ask(MockAiRepository ai) async {
       final chat = ChatbotProvider(ai);
-      await chat.send('When is my next class?',
-          classes: _classes, students: _students);
+      await chat.send('When is my next class?');
       return chat;
     }
 
@@ -178,7 +193,7 @@ void main() {
     test('an empty question is not sent', () async {
       final ai = MockAiRepository(delay: Duration.zero);
       final chat = ChatbotProvider(ai);
-      await chat.send('   ', classes: _classes, students: _students);
+      await chat.send('   ');
       expect(ai.sent, isEmpty);
       expect(chat.messages, isEmpty);
     });
