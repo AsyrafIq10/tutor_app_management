@@ -31,6 +31,7 @@ class _AddStudentScreenState extends State<AddStudentScreen> {
   final _formKey = GlobalKey<FormState>();
   final _name = TextEditingController();
   final _phone = TextEditingController();
+  final _email = TextEditingController();
   final _fee = TextEditingController();
   final _notes = TextEditingController();
 
@@ -68,6 +69,7 @@ class _AddStudentScreenState extends State<AddStudentScreen> {
       _original = s;
       _name.text = s.name;
       _phone.text = s.phone;
+      _email.text = s.email;
       _fee.text = _plainFee(s.monthlyFee);
       _notes.text = s.notes;
       _ageGroup = s.ageGroup;
@@ -87,6 +89,7 @@ class _AddStudentScreenState extends State<AddStudentScreen> {
   void dispose() {
     _name.dispose();
     _phone.dispose();
+    _email.dispose();
     _fee.dispose();
     _notes.dispose();
     super.dispose();
@@ -175,6 +178,7 @@ class _AddStudentScreenState extends State<AddStudentScreen> {
         await students.update(original.copyWith(
           name: _name.text.trim().replaceAll(RegExp(r'\s+'), ' '),
           phone: _phone.text.trim(),
+          email: _email.text.trim(),
           ageGroup: _ageGroup,
           level: _level,
           classType: _classType,
@@ -204,6 +208,7 @@ class _AddStudentScreenState extends State<AddStudentScreen> {
           id: '',
           name: _name.text.trim().replaceAll(RegExp(r'\s+'), ' '),
           phone: _phone.text.trim(),
+          email: _email.text.trim(),
           ageGroup: _ageGroup!,
           level: _level!,
           classType: _classType!,
@@ -285,6 +290,17 @@ class _AddStudentScreenState extends State<AddStudentScreen> {
                     hintText: 'e.g. 012-345 6789',
                   ),
                   validator: Validators.phone,
+                ),
+                gap,
+                TextFormField(
+                  controller: _email,
+                  enabled: !_saving,
+                  keyboardType: TextInputType.emailAddress,
+                  textInputAction: TextInputAction.next,
+                  decoration: const InputDecoration(
+                    labelText: 'Email (optional)',
+                  ),
+                  validator: Validators.optionalEmail,
                 ),
                 gap,
                 DropdownButtonFormField<AgeGroup>(

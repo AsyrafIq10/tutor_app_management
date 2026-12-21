@@ -12,6 +12,7 @@ class Student {
     required this.dueDay,
     required this.createdAt,
     this.notes = '',
+    this.email = '',
     this.isActive = true,
   }) : assert(dueDay >= 1 && dueDay <= 28);
 
@@ -31,6 +32,9 @@ class Student {
   final int dueDay;
   final DateTime createdAt;
   final String notes;
+
+  /// Optional contact email ('' when not given).
+  final String email;
 
   /// BR-10: inactive students are hidden from active lists, history is kept.
   final bool isActive;
@@ -55,6 +59,7 @@ class Student {
     int? dueDay,
     DateTime? createdAt,
     String? notes,
+    String? email,
     bool? isActive,
   }) {
     return Student(
@@ -68,6 +73,7 @@ class Student {
       dueDay: dueDay ?? this.dueDay,
       createdAt: createdAt ?? this.createdAt,
       notes: notes ?? this.notes,
+      email: email ?? this.email,
       isActive: isActive ?? this.isActive,
     );
   }

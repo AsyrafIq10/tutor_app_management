@@ -21,7 +21,10 @@ class StudentProgressScreen extends StatelessWidget {
             message: 'Your tutor\'s notes after lessons will show here.',
           )
         else
-          for (final n in portal.notes) ProgressNoteCard(entry: n),
+          for (var i = 0; i < portal.notes.length; i++)
+            ProgressNoteCard(
+                entry: portal.notes[i],
+                isLast: i == portal.notes.length - 1),
       ],
     );
   }

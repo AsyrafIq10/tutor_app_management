@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import 'package:tutor_app_management/data/attendance_repository.dart';
 import 'package:tutor_app_management/data/class_repository.dart';
 import 'package:tutor_app_management/data/firestore/firestore_repositories.dart';
+import 'package:tutor_app_management/data/material_repository.dart';
 import 'package:tutor_app_management/data/payment_repository.dart';
 import 'package:tutor_app_management/data/progress_repository.dart';
 import 'package:tutor_app_management/data/student_repository.dart';
@@ -91,6 +92,9 @@ class _Repos {
   final progress = MockProgressRepository(
       delay: Duration.zero, seed: sampleProgress(_now()));
 
+  final materials = MockMaterialRepository(
+      delay: Duration.zero, seed: sampleMaterials(_now()));
+
   StudentPortalProvider portal(String? studentId) => StudentPortalProvider(
         studentId: studentId,
         students: students,
@@ -98,6 +102,7 @@ class _Repos {
         attendance: attendance,
         payments: payments,
         progress: progress,
+        materials: materials,
         clock: _now,
       );
 }
@@ -169,6 +174,7 @@ void main() {
           Provider<AttendanceRepository>.value(value: repos.attendance),
           Provider<PaymentRepository>.value(value: repos.payments),
           Provider<ProgressRepository>.value(value: repos.progress),
+          Provider<MaterialRepository>.value(value: repos.materials),
         ],
         child: MaterialApp.router(
             routerConfig: createRouter(auth, clock: _now)),
@@ -216,12 +222,16 @@ void main() {
       // Progress: all her notes, no "Add note".
       await openTab(tester, 'Progress');
       expect(find.text('My progress'), findsOneWidget);
-      expect(find.textContaining('greetings'), findsOneWidget);
-      expect(find.text('Add note'), findsNothing);
+      expect(find.text('Greetings and numbers'), findsOneWidget);
+      expect(find.text('Add entry'), findsNothing);
 
-      // Materials: not built yet.
+      // Materials: only hers (a tone chart and a video), no delete.
       await openTab(tester, 'Materials');
-      expect(find.text('Materials is coming soon'), findsOneWidget);
+      expect(find.text('Tone chart'), findsOneWidget);
+      expect(find.text('Mandarin tones explained'), findsOneWidget);
+      expect(find.text('Pinyin Tone Chart'), findsNothing); // Daniel's
+      expect(find.text('Upload'), findsNothing);
+      expect(find.byType(PopupMenuButton<String>), findsNothing);
 
       // Payment: the card from the design.
       await openTab(tester, 'Payment');

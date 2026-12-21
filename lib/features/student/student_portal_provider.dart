@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../data/attendance_repository.dart';
 import '../../data/class_repository.dart';
+import '../../data/material_repository.dart';
 import '../../data/payment_repository.dart';
 import '../../data/progress_repository.dart';
 import '../../data/student_repository.dart';
@@ -10,6 +11,7 @@ import '../../models/class_session.dart';
 import '../../models/payment.dart';
 import '../../models/progress_entry.dart';
 import '../../models/student.dart';
+import '../../models/study_material.dart';
 
 /// Data for the student's own read-only view: their record, classes,
 /// attendance, payments and progress notes. Loaded once and shared by all
@@ -23,6 +25,7 @@ class StudentPortalProvider extends ChangeNotifier {
     required this._attendance,
     required this._payments,
     required this._progress,
+    required this._materials,
     DateTime Function()? clock,
   }) : _clock = clock ?? DateTime.now;
 
@@ -35,6 +38,7 @@ class StudentPortalProvider extends ChangeNotifier {
   final AttendanceRepository _attendance;
   final PaymentRepository _payments;
   final ProgressRepository _progress;
+  final MaterialRepository _materials;
   final DateTime Function() _clock;
 
   /// How many past classes are shown with their attendance.
@@ -50,6 +54,7 @@ class StudentPortalProvider extends ChangeNotifier {
   Map<String, AttendanceStatus> _attendanceByClass = {};
   List<MonthFee> _history = [];
   List<ProgressEntry> _notes = [];
+  List<StudyMaterial> _materialList = [];
 
   bool get loading => _loading;
   bool get loaded => _loaded;
@@ -82,6 +87,9 @@ class StudentPortalProvider extends ChangeNotifier {
 
   /// FR-16: the student's progress notes, newest lesson first.
   List<ProgressEntry> get notes => _notes;
+
+  /// FR-14: materials shared with this student, newest first.
+  List<StudyMaterial> get materials => _materialList;
 
   /// The next class that is not cancelled, or null.
   ClassSession? get nextClass {
@@ -127,12 +135,14 @@ class StudentPortalProvider extends ChangeNotifier {
         _classes.fetchForStudent(id),
         _payments.fetchForStudent(id),
         _progress.fetchForStudent(id),
+        _materials.fetchForStudent(id),
       ]);
       final classes = results[0] as List<ClassSession>;
       final payments = results[1] as List<Payment>;
       _notes = ProgressEntry.timeline(results[2] as List<ProgressEntry>)
           .reversed
           .toList();
+      _materialList = results[3] as List<StudyMaterial>;
       final now = _clock();
 
       _upcoming = [

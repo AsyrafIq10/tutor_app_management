@@ -1,4 +1,5 @@
 import '../../models/invite.dart';
+import '../../models/study_material.dart';
 
 class Validators {
   static final _emailRegex = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
@@ -11,6 +12,10 @@ class Validators {
     if (!_emailRegex.hasMatch(text)) return 'Enter a valid email address';
     return null;
   }
+
+  /// Optional email: empty is fine, otherwise it must look like one.
+  static String? optionalEmail(String? value) =>
+      (value ?? '').trim().isEmpty ? null : email(value);
 
   static String? password(String? value) {
     if ((value ?? '').isEmpty) return 'Enter your password';
@@ -30,6 +35,21 @@ class Validators {
     if ((value ?? '').trim().isEmpty) return 'Enter your invite code';
     if (Invite.normalize(value!) == null) {
       return 'Check the code, e.g. TQ-7KQ2-M9XA';
+    }
+    return null;
+  }
+
+  /// FR-13: a material title.
+  static String? materialTitle(String? value) {
+    if ((value ?? '').trim().isEmpty) return 'Enter a title';
+    return null;
+  }
+
+  /// FR-13: only YouTube video links.
+  static String? youtubeUrl(String? value) {
+    if ((value ?? '').trim().isEmpty) return 'Paste the YouTube link';
+    if (StudyMaterial.youtubeIdFrom(value!) == null) {
+      return 'Use a YouTube video link, e.g. https://youtu.be/...';
     }
     return null;
   }

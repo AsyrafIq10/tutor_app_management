@@ -14,9 +14,16 @@ import 'payments_provider.dart';
 /// FR-11 (TC-18): a student's payment history, newest month first, with
 /// each month's status. Tap a payment to edit or delete it.
 class PaymentHistory extends StatefulWidget {
-  const PaymentHistory({super.key, required this.student});
+  const PaymentHistory({
+    super.key,
+    required this.student,
+    this.showYearTotal = false,
+  });
 
   final Student student;
+
+  /// Show the "Total paid this year" card above the list (profile tab).
+  final bool showYearTotal;
 
   @override
   State<PaymentHistory> createState() => _PaymentHistoryState();
@@ -88,8 +95,18 @@ class _PaymentHistoryState extends State<PaymentHistory> {
                 title: 'No payment history yet',
               );
             }
+            final year = DateTime.now().year;
+            final paidThisYear = months
+                .where((m) => m.year == year)
+                .fold<double>(0, (sum, m) => sum + m.paid);
             return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                if (widget.showYearTotal) ...[
+                  _YearTotalCard(
+                      paid: paidThisYear, student: widget.student),
+                  const SizedBox(height: 16),
+                ],
                 for (final fee in months)
                   _MonthCard(fee: fee, canRecord: widget.student.isActive),
               ],
@@ -113,6 +130,7 @@ class _MonthCard extends StatelessWidget {
     final muted = text.bodySmall?.copyWith(color: AppColors.textMuted);
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
+      color: fee.status == PaymentStatus.overdue ? AppColors.errorSoft : null,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 12, 8, 8),
         child: Column(
@@ -185,6 +203,46 @@ class _MonthCard extends StatelessWidget {
                   child: Text(fee.paid > 0 ? 'Pay the rest' : 'Record payment'),
                 ),
               ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// "Total paid this year" with the student's monthly fee and due day.
+class _YearTotalCard extends StatelessWidget {
+  const _YearTotalCard({required this.paid, required this.student});
+
+  final double paid;
+  final Student student;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Total paid this year',
+                style: text.bodySmall?.copyWith(color: AppColors.textMuted)),
+            const SizedBox(height: 2),
+            Text(
+              formatRm(paid),
+              style: text.headlineMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+                color: AppColors.textDark,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              '${formatRm(student.monthlyFee)} a month · due on the '
+              '${ordinal(student.dueDay)}',
+              style: text.bodySmall?.copyWith(color: AppColors.textMuted),
+            ),
           ],
         ),
       ),

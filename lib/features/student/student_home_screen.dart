@@ -91,7 +91,7 @@ class StudentHomeScreen extends StatelessWidget {
               title: 'No progress notes yet',
             )
           else
-            ProgressNoteCard(entry: latest),
+            ProgressNoteCard(entry: latest, isLast: true),
         ];
       },
     );

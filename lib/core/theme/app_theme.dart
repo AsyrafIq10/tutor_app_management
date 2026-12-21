@@ -12,6 +12,7 @@ class AppColors {
   static const error = Color(0xFFB3261E);
   static const warning = Color(0xFF9A5B00);
   static const warningSoft = Color(0xFFFFEFD6);
+  static const errorSoft = Color(0xFFFDE8E7);
   static const neutralSoft = Color(0xFFE6EAE8);
 }
 

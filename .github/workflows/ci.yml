@@ -97,7 +97,7 @@ jobs:
       - name: Run rules tests on the emulator (TC-NF-02)
         run: >-
           npx --yes firebase-tools@15 emulators:exec
-          -c emulator.json --only firestore --project demo-tutoriq
+          -c emulator.json --only firestore,storage --project demo-tutoriq
           "node --test"
 
   secrets:
