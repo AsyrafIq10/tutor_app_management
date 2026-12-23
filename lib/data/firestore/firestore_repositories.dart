@@ -184,12 +184,25 @@ class FirestoreAttendanceRepository implements AttendanceRepository {
       String studentId, Iterable<String> classIds) async {
     final ids = classIds.toSet().toList();
     final snaps =
-        await Future.wait(ids.map((id) => _col(id).doc(studentId).get()));
+        await Future.wait(ids.map((id) => _getOrNull(_col(id).doc(studentId))));
     return [
       for (var i = 0; i < ids.length; i++)
-        if (snaps[i].data() case final data?)
+        if (snaps[i]?.data() case final data?)
           FirestoreMappers.attendanceFromMap(ids[i], studentId, data),
     ];
+  }
+
+  /// Offline, Firestore throws "unavailable" for a document that does not
+  /// exist (attendance not taken). Treat it as missing, so the student's
+  /// screens, and their downloads, still open without internet.
+  static Future<DocumentSnapshot<Map<String, dynamic>>?> _getOrNull(
+      DocumentReference<Map<String, dynamic>> ref) async {
+    try {
+      return await ref.get();
+    } on FirebaseException catch (e) {
+      if (e.code == 'unavailable') return null;
+      rethrow;
+    }
   }
 
   /// FR-08: one document per student (the document id is the student id),

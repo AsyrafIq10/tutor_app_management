@@ -4,11 +4,14 @@ import 'package:provider/provider.dart';
 
 import '../../data/attendance_repository.dart';
 import '../../data/class_repository.dart';
+import '../../data/download_store.dart';
 import '../../data/material_repository.dart';
 import '../../data/payment_repository.dart';
 import '../../data/progress_repository.dart';
 import '../../data/student_repository.dart';
+import '../../services/network_check.dart';
 import '../auth/auth_provider.dart';
+import '../materials/downloads_provider.dart';
 import 'student_portal_provider.dart';
 
 /// Tab order of the student bottom navigation bar.
@@ -79,8 +82,8 @@ class StudentShell extends StatelessWidget {
   }
 }
 
-/// Creates the [StudentPortalProvider] for the signed-in student and
-/// starts loading. Kept for the life of the student area.
+/// Creates the [StudentPortalProvider] and [DownloadsProvider] for the
+/// signed-in student and starts loading. Kept for the life of the student area.
 class StudentPortalScope extends StatefulWidget {
   const StudentPortalScope({super.key, required this.child, this.clock});
 
@@ -102,6 +105,12 @@ class _StudentPortalScopeState extends State<StudentPortalScope> {
     materials: context.read<MaterialRepository>(),
     clock: widget.clock,
   );
+  late final DownloadsProvider _downloads = DownloadsProvider(
+    owner: context.read<AuthProvider>().user?.uid ?? '',
+    store: context.read<DownloadStore>(),
+    materials: context.read<MaterialRepository>(),
+    network: context.read<NetworkCheck>(),
+  );
 
   @override
   void initState() {
@@ -113,10 +122,18 @@ class _StudentPortalScopeState extends State<StudentPortalScope> {
   @override
   void dispose() {
     _portal.dispose();
+    _downloads.dispose();
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) =>
-      ChangeNotifierProvider.value(value: _portal, child: widget.child);
+  Widget build(BuildContext context) => MultiProvider(
+        providers: [
+          ChangeNotifierProvider.value(value: _portal),
+          // Nullable type: the viewer also opens for the tutor, who has none.
+          ChangeNotifierProvider<DownloadsProvider?>.value(value: _downloads),
+          ChangeNotifierProvider<DownloadsProvider>.value(value: _downloads),
+        ],
+        child: widget.child,
+      );
 }
