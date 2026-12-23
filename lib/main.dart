@@ -4,6 +4,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 
 import 'core/router/app_router.dart';
@@ -11,6 +12,7 @@ import 'core/theme/app_theme.dart';
 import 'data/ai_repository.dart';
 import 'data/attendance_repository.dart';
 import 'data/class_repository.dart';
+import 'data/download_store.dart';
 import 'data/firestore/firestore_repositories.dart';
 import 'data/payment_repository.dart';
 import 'data/invite_repository.dart';
@@ -25,6 +27,7 @@ import 'features/tutor/schedule/schedule_provider.dart';
 import 'features/tutor/students/students_provider.dart';
 import 'firebase_options.dart'; // created by `flutterfire configure`
 import 'services/auth_service.dart';
+import 'services/network_check.dart';
 
 /// Run with `--dart-define=MOCK_DATA=true` to use the in-memory sample
 /// data instead of Firestore (handy for trying screens; nothing is saved).
@@ -34,6 +37,10 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   final db = FirebaseFirestore.instance;
+  // If the network drops while getting a file, give up after 30 seconds
+  // (the default is 10 minutes).
+  FirebaseStorage.instance
+      .setMaxDownloadRetryTime(const Duration(seconds: 30));
   runApp(
     MultiProvider(
       providers: [
@@ -67,6 +74,13 @@ Future<void> main() async {
               ? MockMaterialRepository()
               : FirestoreMaterialRepository(db, FirebaseStorage.instance),
         ),
+        // Materials the student saved on this phone (NFR-SUS-01).
+        Provider<DownloadStore>(
+          create: (_) => useMockData
+              ? MockDownloadStore()
+              : FileDownloadStore(getApplicationSupportDirectory),
+        ),
+        Provider<NetworkCheck>.value(value: const NetworkCheck()),
         Provider<AiRepository>(
           create: (_) => useMockData
               ? MockAiRepository()

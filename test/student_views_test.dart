@@ -6,6 +6,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:provider/provider.dart';
 import 'package:tutor_app_management/data/attendance_repository.dart';
 import 'package:tutor_app_management/data/class_repository.dart';
+import 'package:tutor_app_management/data/download_store.dart';
 import 'package:tutor_app_management/data/firestore/firestore_repositories.dart';
 import 'package:tutor_app_management/data/material_repository.dart';
 import 'package:tutor_app_management/data/payment_repository.dart';
@@ -22,6 +23,7 @@ import 'package:tutor_app_management/models/class_session.dart';
 import 'package:tutor_app_management/models/enums.dart';
 import 'package:tutor_app_management/models/payment.dart';
 import 'package:tutor_app_management/services/auth_service.dart';
+import 'package:tutor_app_management/services/network_check.dart';
 
 class _MockAuthService extends Mock implements AuthService {}
 
@@ -175,6 +177,8 @@ void main() {
           Provider<PaymentRepository>.value(value: repos.payments),
           Provider<ProgressRepository>.value(value: repos.progress),
           Provider<MaterialRepository>.value(value: repos.materials),
+          Provider<DownloadStore>.value(value: MockDownloadStore()),
+          Provider<NetworkCheck>.value(value: const NetworkCheck()),
         ],
         child: MaterialApp.router(
             routerConfig: createRouter(auth, clock: _now)),

@@ -11,6 +11,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/widgets/empty_state.dart';
 import '../../data/material_repository.dart';
 import '../../models/study_material.dart';
+import 'downloads_provider.dart';
 
 /// Shows a material inside the app (FR-14): PDFs in a viewer, images with
 /// zoom, audio with a player and YouTube in an embedded player. Used by the
@@ -23,9 +24,14 @@ class MaterialViewerScreen extends StatelessWidget {
   /// Opens the viewer on top of the current screen.
   static Future<void> open(BuildContext context, StudyMaterial material) {
     final repo = context.read<MaterialRepository>();
+    // Students only; the tutor always opens files online.
+    final downloads = context.read<DownloadsProvider?>();
     return Navigator.of(context).push(MaterialPageRoute(
-      builder: (_) => Provider.value(
-        value: repo,
+      builder: (_) => MultiProvider(
+        providers: [
+          Provider.value(value: repo),
+          ChangeNotifierProvider<DownloadsProvider?>.value(value: downloads),
+        ],
         child: MaterialViewerScreen(material: material),
       ),
     ));
@@ -45,18 +51,35 @@ class MaterialViewerScreen extends StatelessWidget {
   }
 }
 
+/// The file's bytes: the saved copy if there is one, else from the internet.
+Future<Uint8List> _loadBytes(BuildContext context, StudyMaterial material) {
+  final downloads = context.read<DownloadsProvider?>();
+  return downloads?.bytes(material) ??
+      context.read<MaterialRepository>().fileBytes(material);
+}
+
 class _OpenError extends StatelessWidget {
-  const _OpenError({required this.onRetry});
+  const _OpenError({required this.onRetry, this.error});
   final VoidCallback onRetry;
+  final Object? error;
 
   @override
-  Widget build(BuildContext context) => EmptyState(
-        icon: Icons.broken_image_outlined,
-        title: 'Could not open this file',
-        message: 'Check your internet connection and try again.',
-        actionLabel: 'Try again',
-        onAction: onRetry,
-      );
+  Widget build(BuildContext context) => error is DownloadNeededException
+      ? EmptyState(
+          icon: Icons.download_for_offline_outlined,
+          title: 'Download needed',
+          message: 'You are offline and this file is not saved on your phone. '
+              'Connect to the internet to open or download it.',
+          actionLabel: 'Try again',
+          onAction: onRetry,
+        )
+      : EmptyState(
+          icon: Icons.broken_image_outlined,
+          title: 'Could not open this file',
+          message: 'Check your internet connection and try again.',
+          actionLabel: 'Try again',
+          onAction: onRetry,
+        );
 }
 
 // ---- PDF ----
@@ -72,6 +95,7 @@ class _PdfView extends StatefulWidget {
 class _PdfViewState extends State<_PdfView> {
   PdfControllerPinch? _controller;
   bool _failed = false;
+  Object? _error;
 
   @override
   void initState() {
@@ -86,15 +110,18 @@ class _PdfViewState extends State<_PdfView> {
       _controller = null;
     });
     try {
-      final bytes =
-          await context.read<MaterialRepository>().fileBytes(widget.material);
+      final bytes = await _loadBytes(context, widget.material);
       if (!mounted) return;
       setState(() {
         _controller =
             PdfControllerPinch(document: PdfDocument.openData(bytes));
       });
-    } catch (_) {
-      if (mounted) setState(() => _failed = true);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _failed = true;
+        _error = e;
+      });
     }
   }
 
@@ -106,7 +133,7 @@ class _PdfViewState extends State<_PdfView> {
 
   @override
   Widget build(BuildContext context) {
-    if (_failed) return _OpenError(onRetry: _load);
+    if (_failed) return _OpenError(onRetry: _load, error: _error);
     final controller = _controller;
     if (controller == null) {
       return const Center(child: CircularProgressIndicator());
@@ -114,7 +141,11 @@ class _PdfViewState extends State<_PdfView> {
     return PdfViewPinch(
       controller: controller,
       onDocumentError: (_) {
-        if (mounted) setState(() => _failed = true);
+        if (!mounted) return;
+        setState(() {
+          _failed = true;
+          _error = null;
+        });
       },
     );
   }
@@ -133,8 +164,7 @@ class _ImageView extends StatefulWidget {
 class _ImageViewState extends State<_ImageView> {
   late Future<Uint8List> _bytes = _fetch();
 
-  Future<Uint8List> _fetch() =>
-      context.read<MaterialRepository>().fileBytes(widget.material);
+  Future<Uint8List> _fetch() => _loadBytes(context, widget.material);
 
   void _retry() {
     setState(() {
@@ -150,7 +180,9 @@ class _ImageViewState extends State<_ImageView> {
         if (snap.connectionState != ConnectionState.done) {
           return const Center(child: CircularProgressIndicator());
         }
-        if (snap.hasError) return _OpenError(onRetry: _retry);
+        if (snap.hasError) {
+          return _OpenError(onRetry: _retry, error: snap.error);
+        }
         return InteractiveViewer(
           maxScale: 5,
           child: Center(
@@ -179,6 +211,7 @@ class _AudioViewState extends State<_AudioView> {
   final _player = AudioPlayer();
   bool _ready = false;
   bool _failed = false;
+  Object? _error;
 
   @override
   void initState() {
@@ -192,12 +225,22 @@ class _AudioViewState extends State<_AudioView> {
       _ready = false;
     });
     try {
-      final url =
-          await context.read<MaterialRepository>().fileUrl(widget.material);
-      await _player.setUrl(url);
+      final repo = context.read<MaterialRepository>();
+      final saved = await context
+          .read<DownloadsProvider?>()
+          ?.savedPath(widget.material);
+      if (saved != null) {
+        await _player.setFilePath(saved);
+      } else {
+        await _player.setUrl(await repo.fileUrl(widget.material));
+      }
       if (mounted) setState(() => _ready = true);
-    } catch (_) {
-      if (mounted) setState(() => _failed = true);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _failed = true;
+        _error = e;
+      });
     }
   }
 
@@ -215,7 +258,7 @@ class _AudioViewState extends State<_AudioView> {
 
   @override
   Widget build(BuildContext context) {
-    if (_failed) return _OpenError(onRetry: _load);
+    if (_failed) return _OpenError(onRetry: _load, error: _error);
     final text = Theme.of(context).textTheme;
     return Padding(
       padding: const EdgeInsets.all(24),

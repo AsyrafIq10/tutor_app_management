@@ -10,6 +10,8 @@ class MaterialTile extends StatelessWidget {
     required this.material,
     required this.onTap,
     this.onDelete,
+    this.isDownloaded = false,
+    this.trailing,
   });
 
   final StudyMaterial material;
@@ -17,6 +19,12 @@ class MaterialTile extends StatelessWidget {
 
   /// Tutor only: long-press or ⋮ to delete.
   final VoidCallback? onDelete;
+
+  /// Student only: shows the "Downloaded" label.
+  final bool isDownloaded;
+
+  /// Replaces the › (student: download button or menu).
+  final Widget? trailing;
 
   static IconData iconFor(MaterialKind kind) => switch (kind) {
         MaterialKind.pdf => Icons.description_outlined,
@@ -52,11 +60,31 @@ class MaterialTile extends StatelessWidget {
             fontWeight: FontWeight.w600,
           ),
         ),
-        subtitle: Text(
-          material.subtitle,
-          style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              material.subtitle,
+              style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+            ),
+            if (isDownloaded)
+              const Row(
+                children: [
+                  Icon(Icons.offline_pin, size: 14, color: AppColors.primary),
+                  SizedBox(width: 4),
+                  Text(
+                    'Downloaded',
+                    style: TextStyle(
+                      color: AppColors.primary,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+          ],
         ),
-        trailing: onDelete == null
+        trailing: trailing ?? (onDelete == null
             ? const Icon(Icons.chevron_right, color: AppColors.textMuted)
             : PopupMenuButton<String>(
                 tooltip: 'More',
@@ -64,7 +92,7 @@ class MaterialTile extends StatelessWidget {
                 itemBuilder: (_) => const [
                   PopupMenuItem(value: 'delete', child: Text('Delete')),
                 ],
-              ),
+              )),
       ),
     );
   }
