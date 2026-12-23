@@ -13,6 +13,10 @@ ST System test (on the phone) · AT Acceptance test (client)
 | D-01 | 2026-12-22 | 50 Interface | CODE | ST | ~20 min | `b9e87f6`, branch `fix/profile-buttons` | Iqbal, on Xiaomi 14T |
 | D-02 | 2026-12-22 | 50 Interface | CODE | ST | ~10 min | branch `feature/chatbot` (`functions/src/index.ts`) | Iqbal, on Xiaomi 14T |
 | D-03 | 2026-12-22 | 90 System | DES | ST | ~70 min | branch `feature/chatbot` (`functions/src/gemini.ts`) | Iqbal, on Xiaomi 14T |
+| D-04 | 2026-12-23 | 50 Interface | DES | not fixed (kept) | - | - | Automated test SUS-T03 (`test/accessibility_test.dart`) |
+| D-05 | 2026-12-23 | 50 Interface | CODE | UT | ~5 min | `student_profile_screen.dart` | Automated test SUS-T03 (`test/accessibility_test.dart`) |
+| D-06 | 2026-12-23 | 50 Interface | CODE | open | - | - | Automated test SUS-T03 (`test/accessibility_test.dart`) |
+| D-07 | 2026-12-23 | 50 Interface | CODE | open | - | - | Automated test SUS-T03 (`test/accessibility_test.dart`) |
 
 ## D-01: Upload and Add entry buttons missing; "Files" and "Progress" titles vertical
 
@@ -84,3 +88,49 @@ ST System test (on the phone) · AT Acceptance test (client)
 - **AI assistance:** Found from the function logs and fixed with Claude Code; tested by Iqbal
   (also record in LOGAI).
 
+## D-04: Some text is too light to read easily (contrast)
+
+- **Requirement:** NFR-SUS-02 (WCAG 2.2 AA), SUS-T03.
+- **What happened:** WCAG needs a contrast of at least 4.5 for normal text. On the mint page
+  background (`#E3EEE6`), grey text (`textMuted`, `#5F7A6C`) has 3.93 and green text
+  (`primary`, `#2E7D5B`) has 4.20.
+- **Where:** Login, Join with invite code, Tutor home, Chatbot, Attendance, Record payment,
+  Student home.
+- **Expected:** 4.5 or more.
+- **Root cause:** The colours were chosen on white cards (4.68 and 5.00, which pass) but are
+  also used directly on the mint background.
+- **Note:** The tool also reports 3.47 on the selected Present button in Attendance. Its
+  text and background colours look fine.
+- **Status:** Not fixed. Decision (Iqbal, 23 Dec 2026): keep the design colours, because the
+  fix would make the green and grey darker across the app. Known limitation for SUS-T03.
+
+## D-05: Student profile tabs are too small to tap
+
+- **Requirement:** NFR-SUS-02, SUS-T03.
+- **What happened:** The Info, Progress, Payments and Materials tabs are 40 dp high.
+- **Expected:** At least 48 dp.
+- **Root cause:** The height came only from the text and its padding (20 + 2 × 10 dp).
+- **Fix:** The tabs now have a minimum height of 48 dp. Text size and colours are the same.
+- **Status:** Fixed. The automated check passes. Re-test on the phone pending.
+- **AI assistance:** Found and fixed with Claude Code (also record in LOGAI).
+
+## D-06: Text is cut off at 200% text size
+
+- **Requirement:** NFR-SUS-02, SUS-T03.
+- **What happened:** With the phone text size at 200%, the day buttons on the Schedule tab
+  are 28 dp too short for their text, and the due date on the student Payment tab is
+  slightly too wide (on a 360 dp wide screen).
+- **Expected:** All text fits.
+- **Root cause:** The day buttons have a fixed height of 64 dp, and the due date text cannot
+  wrap to a second line.
+- **Status:** Open.
+
+## D-07: TalkBack cannot press the Schedule day buttons
+
+- **Requirement:** NFR-SUS-02, SUS-T03.
+- **What happened:** TalkBack is told the name of each day, but not that it can be tapped.
+  Found by the automated test; not yet tried with TalkBack on a phone.
+- **Expected:** A double tap selects the day.
+- **Root cause:** The button's label is set with `excludeSemantics: true`, which also hides
+  its tap action.
+- **Status:** Open.

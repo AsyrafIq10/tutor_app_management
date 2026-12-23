@@ -257,6 +257,9 @@ class _TabPills extends StatelessWidget {
                   onTap: () => onSelected(t),
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 150),
+                    // At least 48 dp high, so it is easy to tap (D-05).
+                    constraints: const BoxConstraints(minHeight: 48),
+                    alignment: Alignment.center,
                     padding: const EdgeInsets.symmetric(vertical: 10),
                     decoration: BoxDecoration(
                       color: t == selected ? AppColors.mint : null,
