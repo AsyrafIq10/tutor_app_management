@@ -126,19 +126,22 @@ class MonthFeeCard extends StatelessWidget {
                       color: AppColors.primary, size: 22),
                 ),
                 const SizedBox(width: 12),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Due date',
-                        style: text.bodySmall
-                            ?.copyWith(color: AppColors.textMuted)),
-                    Text(
-                      DateFormat('d MMMM yyyy', 'en_US').format(fee.dueDate),
-                      style: text.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.textDark),
-                    ),
-                  ],
+                // Expanded lets large text wrap (D-06).
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Due date',
+                          style: text.bodySmall
+                              ?.copyWith(color: AppColors.textMuted)),
+                      Text(
+                        DateFormat('d MMMM yyyy', 'en_US').format(fee.dueDate),
+                        style: text.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.textDark),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),

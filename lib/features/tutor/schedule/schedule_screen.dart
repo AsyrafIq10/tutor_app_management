@@ -205,6 +205,8 @@ class _DayPill extends StatelessWidget {
       selected: selected,
       label: '${longDate(day)}${hasClasses ? ', has classes' : ''}',
       excludeSemantics: true,
+      // excludeSemantics also hides the InkWell's tap from TalkBack (D-07).
+      onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 3),
         child: Material(
@@ -217,9 +219,11 @@ class _DayPill extends StatelessWidget {
           child: InkWell(
             borderRadius: BorderRadius.circular(16),
             onTap: onTap,
-            child: SizedBox(
-              height: 64,
+            // Grows when the phone uses large text (D-06).
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 64),
               child: Column(
+                mainAxisSize: MainAxisSize.min,
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Text(

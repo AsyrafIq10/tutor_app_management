@@ -1,6 +1,7 @@
 import 'dart:io';
+import 'dart:ui' show Tristate;
 
-import 'package:flutter/semantics.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tutor_app_management/core/router/app_router.dart';
@@ -57,7 +58,8 @@ const _contrast = 'text contrast';
 const _tapSize = 'tap targets are at least 48 dp';
 const _largeText = '200% text fits';
 
-/// Defects in docs/LOGD.md that are not fixed. These checks are skipped; after a fix, delete the line here so the check runs again.
+/// Defects in docs/LOGD.md that are not fixed. These checks are skipped;
+/// after a fix, delete the line here so the check runs again.
 const _openDefects = {
   // D-04: green and grey text is too light on the mint background.
   // Decided on 23 Dec 2026 to keep the colours.
@@ -68,11 +70,6 @@ const _openDefects = {
   'Attendance $_contrast',
   'Record payment $_contrast',
   'Student home $_contrast',
-  // D-06: text is cut off at 200% size.
-  'Schedule $_largeText',
-  'Student payment $_largeText',
-  // D-07: TalkBack cannot press the day buttons.
-  'Schedule day buttons',
 };
 
 void main() {
@@ -123,9 +120,26 @@ void main() {
     final semantics = tester.ensureSemantics();
     usePhoneScreen(tester);
     await open(tester, testTutor, TutorRoutes.schedule);
-    final day = tester.getSemantics(
-        find.bySemanticsLabel(RegExp('Tuesday, 8 December')).first);
-    expect(day.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
+    // Only the button: the page heading shows the chosen date too.
+    final day = find.semantics.byPredicate((node) =>
+        node.label.startsWith('Wednesday, 9 December') &&
+        node.flagsCollection.isButton);
+    bool selected() =>
+        day.evaluate().single.flagsCollection.isSelected == Tristate.isTrue;
+    expect(selected(), isFalse);
+
+    // The same action TalkBack sends on a double tap.
+    tester.semantics.tap(day);
+    await tester.pumpAndSettle();
+    expect(selected(), isTrue);
     semantics.dispose();
-  }, skip: _openDefects.contains('Schedule day buttons'));
+  });
+
+  testWidgets('Schedule day buttons keep their 64 dp height at normal text size',
+      (tester) async {
+    usePhoneScreen(tester);
+    await open(tester, testTutor, TutorRoutes.schedule);
+    final day = find.ancestor(of: find.text('9'), matching: find.byType(InkWell));
+    expect(tester.getSize(day.first).height, 64);
+  });
 }

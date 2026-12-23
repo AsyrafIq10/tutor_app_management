@@ -15,8 +15,8 @@ ST System test (on the phone) · AT Acceptance test (client)
 | D-03 | 2026-12-22 | 90 System | DES | ST | ~70 min | branch `feature/chatbot` (`functions/src/gemini.ts`) | Iqbal, on Xiaomi 14T |
 | D-04 | 2026-12-23 | 50 Interface | DES | not fixed (kept) | - | - | Automated test SUS-T03 (`test/accessibility_test.dart`) |
 | D-05 | 2026-12-23 | 50 Interface | CODE | UT | ~5 min | `student_profile_screen.dart` | Automated test SUS-T03 (`test/accessibility_test.dart`) |
-| D-06 | 2026-12-23 | 50 Interface | CODE | open | - | - | Automated test SUS-T03 (`test/accessibility_test.dart`) |
-| D-07 | 2026-12-23 | 50 Interface | CODE | open | - | - | Automated test SUS-T03 (`test/accessibility_test.dart`) |
+| D-06 | 2026-12-23 | 50 Interface | CODE | UT | ~5 min | `schedule_screen.dart`, `student_payment_screen.dart` | Automated test SUS-T03 (`test/accessibility_test.dart`) |
+| D-07 | 2026-12-23 | 50 Interface | CODE | UT | ~5 min | `schedule_screen.dart` | Automated test SUS-T03 (`test/accessibility_test.dart`) |
 
 ## D-01: Upload and Add entry buttons missing; "Files" and "Progress" titles vertical
 
@@ -123,7 +123,10 @@ ST System test (on the phone) · AT Acceptance test (client)
 - **Expected:** All text fits.
 - **Root cause:** The day buttons have a fixed height of 64 dp, and the due date text cannot
   wrap to a second line.
-- **Status:** Open.
+- **Fix:** The day buttons are now at least 64 dp high and grow with the text; the due date
+  can wrap. Nothing changes at normal text size.
+- **Status:** Fixed. The automated check passes. Re-test on the phone pending.
+- **AI assistance:** Found and fixed with Claude Code (also record in LOGAI).
 
 ## D-07: TalkBack cannot press the Schedule day buttons
 
@@ -133,4 +136,7 @@ ST System test (on the phone) · AT Acceptance test (client)
 - **Expected:** A double tap selects the day.
 - **Root cause:** The button's label is set with `excludeSemantics: true`, which also hides
   its tap action.
-- **Status:** Open.
+- **Fix:** The tap action is given to TalkBack again (`onTap` on the same label). The test
+  sends the same action as a TalkBack double tap and checks that the day is selected.
+- **Status:** Fixed. The automated check passes. Re-test on the phone pending.
+- **AI assistance:** Found and fixed with Claude Code (also record in LOGAI).
