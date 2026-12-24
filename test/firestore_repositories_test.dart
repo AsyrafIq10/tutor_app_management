@@ -207,6 +207,39 @@ void main() {
       expect(() => repo.update(dec), throwsA(isA<StateError>()));
     });
 
+    test('D-08: the recorded time comes from the server, not the phone',
+        () async {
+      final repo = FirestorePaymentRepository(db);
+      final before = DateTime.now().subtract(const Duration(minutes: 1));
+      // The first phone clock is years ahead, the second is years behind.
+      final first = await repo
+          .add(_payment().copyWith(recordedAt: DateTime(2050), note: 'first'));
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      await repo
+          .add(_payment().copyWith(recordedAt: DateTime(2001), note: 'second'));
+
+      final saved = (await repo.fetchById(first.id))!;
+      expect(saved.recordedAt.isAfter(before), isTrue);
+      expect(saved.recordedAt.year, lessThan(2050));
+      // BR-07: the deposit that was saved first stays first.
+      final order = Payment.inRecordedOrder(await repo.fetchForMonth(2026, 12));
+      expect(order.map((p) => p.note), ['first', 'second']);
+    });
+
+    test('D-08: editing a payment does not change its recorded time',
+        () async {
+      final repo = FirestorePaymentRepository(db);
+      final added = await repo.add(_payment());
+      final before = (await repo.fetchById(added.id))!;
+
+      await repo.update(
+          before.copyWith(amount: 120, recordedAt: DateTime(2001)));
+
+      final after = (await repo.fetchById(added.id))!;
+      expect(after.amount, 120);
+      expect(after.recordedAt, before.recordedAt);
+    });
+
     test('works with PaymentsProvider: deposit, then the rest = Paid',
         () async {
       final students = MockStudentRepository(

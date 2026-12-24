@@ -333,7 +333,7 @@ describe('The tutor manages business data within the rules', () => {
       { studentId: 's9', status: 'absent', markedAt: end }));
     await assertSucceeds(setDoc(doc(db, 'payments/p9'), {
       studentId: 's9', year: 2026, month: 12, amount: 100, paidOn: start,
-      recordedAt: end, method: 'qr', isDeposit: true, receiptLocalPath: null,
+      recordedAt: serverTimestamp(), method: 'qr', isDeposit: true, receiptLocalPath: null,
       note: 'Deposit',
     }));
     await assertSucceeds(setDoc(doc(db, 'progress/e9'), {
