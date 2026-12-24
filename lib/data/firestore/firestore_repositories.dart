@@ -236,6 +236,11 @@ class FirestorePaymentRepository implements PaymentRepository {
   final FirebaseFirestore _db;
   final Duration writeWait;
 
+  /// A payment saved offline has no server time until it is sent. Until then,
+  /// read an estimate, so it still sorts after the earlier payments.
+  static const _read = GetOptions(
+      serverTimestampBehavior: ServerTimestampBehavior.estimate);
+
   CollectionReference<Map<String, dynamic>> get _col =>
       _db.collection(FirestorePaths.payments);
 
@@ -249,34 +254,44 @@ class FirestorePaymentRepository implements PaymentRepository {
       _list(await _col
           .where('year', isEqualTo: year)
           .where('month', isEqualTo: month)
-          .get());
+          .get(_read));
 
   @override
   Future<List<Payment>> fetchForStudent(String studentId) async =>
-      _list(await _col.where('studentId', isEqualTo: studentId).get());
+      _list(await _col.where('studentId', isEqualTo: studentId).get(_read));
 
   @override
   Future<Payment?> fetchById(String id) async {
-    final snap = await _col.doc(id).get();
+    final snap = await _col.doc(id).get(_read);
     final data = snap.data();
     return data == null ? null : FirestoreMappers.paymentFromMap(snap.id, data);
   }
 
+  /// The server sets the recorded time, not the phone, so the deposit order
+  /// (BR-07) is right even if the phone's clock is wrong (LOGD D-08).
   @override
   Future<Payment> add(Payment payment) async {
     final ref = _col.doc();
     final saved = payment.copyWith(id: ref.id);
-    await writeOrQueue(ref.set(FirestoreMappers.paymentToMap(saved)), writeWait);
+    await writeOrQueue(
+        ref.set({
+          ...FirestoreMappers.paymentToMap(saved),
+          'recordedAt': FieldValue.serverTimestamp(),
+        }),
+        writeWait);
     return saved;
   }
 
+  /// Editing a payment never changes its recorded time.
   @override
   Future<Payment> update(Payment payment) async {
     final ref = _col.doc(payment.id);
     if (!(await ref.get()).exists) {
       throw StateError('Payment ${payment.id} not found');
     }
-    await writeOrQueue(ref.set(FirestoreMappers.paymentToMap(payment)), writeWait);
+    final changes = FirestoreMappers.paymentToMap(payment)
+      ..remove('recordedAt');
+    await writeOrQueue(ref.update(changes), writeWait);
     return payment;
   }
 

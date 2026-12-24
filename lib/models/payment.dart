@@ -51,7 +51,8 @@ class Payment {
   /// The date the student paid, chosen by the tutor.
   final DateTime paidOn;
 
-  /// When the payment was saved (TC-17 "saved with timestamp").
+  /// When the payment was saved (TC-17 "saved with timestamp"). Firestore
+  /// sets it with the server time when a payment is added (LOGD D-08).
   /// Payments of a month are listed in this order.
   final DateTime recordedAt;
 
