@@ -11,21 +11,28 @@ import 'package:tutor_app_management/data/class_repository.dart';
 import 'package:tutor_app_management/data/download_store.dart';
 import 'package:tutor_app_management/data/invite_repository.dart';
 import 'package:tutor_app_management/data/material_repository.dart';
+import 'package:tutor_app_management/data/notification_repository.dart';
 import 'package:tutor_app_management/data/payment_repository.dart';
 import 'package:tutor_app_management/data/progress_repository.dart';
 import 'package:tutor_app_management/data/sample_data.dart';
 import 'package:tutor_app_management/data/student_repository.dart';
 import 'package:tutor_app_management/features/auth/auth_provider.dart';
+import 'package:tutor_app_management/features/notifications/notifications_provider.dart';
+import 'package:tutor_app_management/features/notifications/push_listener.dart';
 import 'package:tutor_app_management/features/tutor/attendance/attendance_provider.dart';
 import 'package:tutor_app_management/features/tutor/payments/payments_provider.dart';
 import 'package:tutor_app_management/features/tutor/schedule/schedule_provider.dart';
 import 'package:tutor_app_management/features/tutor/students/students_provider.dart';
 import 'package:tutor_app_management/models/app_user.dart';
+import 'package:tutor_app_management/models/app_notification.dart';
 import 'package:tutor_app_management/models/class_session.dart';
 import 'package:tutor_app_management/models/enums.dart';
 import 'package:tutor_app_management/models/payment.dart';
 import 'package:tutor_app_management/services/auth_service.dart';
 import 'package:tutor_app_management/services/network_check.dart';
+import 'package:tutor_app_management/services/push_service.dart';
+
+import 'fake_push.dart';
 
 class _MockAuthService extends Mock implements AuthService {}
 
@@ -63,13 +70,18 @@ class TestApp {
     List<ClassSession>? classes,
     List<Payment>? payments,
     MaterialRepository? materials,
+    List<AppNotification> notifications = const [],
+    FakePush? push,
   })  : classes = MockClassRepository(
             delay: Duration.zero, seed: classes ?? sampleClasses(testNow)),
         payments = MockPaymentRepository(
             delay: Duration.zero, seed: payments ?? samplePayments(testNow)),
         materials = materials ??
             MockMaterialRepository(
-                delay: Duration.zero, seed: sampleMaterials(testNow));
+                delay: Duration.zero, seed: sampleMaterials(testNow)),
+        notifications = MockNotificationRepository(
+            delay: Duration.zero, seed: notifications),
+        push = push ?? FakePush();
 
   /// Null starts at the login screen.
   final AppUser? signedInAs;
@@ -77,6 +89,8 @@ class TestApp {
   final MockClassRepository classes;
   final MockPaymentRepository payments;
   final MaterialRepository materials;
+  final MockNotificationRepository notifications;
+  final FakePush push;
   late final GoRouter router;
 
   Future<void> pump(WidgetTester tester) async {
@@ -91,8 +105,9 @@ class TestApp {
       throw const AuthException(
           AuthErrorType.invalidCredentials, 'Invalid email or password.');
     });
-    final auth = AuthProvider(service);
-    await auth.init();
+    final auth = AuthProvider(service, push: push);
+    // A tap that starts the app comes before the saved login is read.
+    if (!push.launchedByTap) await auth.init();
     router = createRouter(auth, clock: () => testNow);
     addTearDown(router.dispose);
 
@@ -116,6 +131,9 @@ class TestApp {
             value: MockProgressRepository(
                 delay: Duration.zero, seed: sampleProgress(testNow))),
         Provider<SampleDataService?>.value(value: null),
+        Provider<PushService?>.value(value: push),
+        ChangeNotifierProvider(
+            create: (_) => NotificationsProvider(notifications, auth)),
         ChangeNotifierProvider(create: (_) => StudentsProvider(students)),
         ChangeNotifierProvider(
             create: (_) => ScheduleProvider(classes, clock: () => testNow)),
@@ -127,8 +145,16 @@ class TestApp {
                 PaymentsProvider(payments, students, clock: () => testNow)),
       ],
       child:
-          MaterialApp.router(theme: AppTheme.light, routerConfig: router),
+          MaterialApp.router(
+        theme: AppTheme.light,
+        routerConfig: router,
+        builder: (_, child) => PushListener(router: router, child: child!),
+      ),
     ));
+    if (push.launchedByTap) {
+      await tester.pump();
+      await auth.init();
+    }
     await tester.pumpAndSettle();
   }
 }

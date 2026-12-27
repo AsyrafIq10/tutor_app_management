@@ -5,6 +5,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/initials_avatar.dart';
 import '../auth/auth_provider.dart';
+import '../notifications/notification_bell.dart';
 import '../tutor/progress/progress_notes.dart';
 import 'student_shell.dart';
 import 'student_widgets.dart';
@@ -20,6 +21,7 @@ class StudentHomeScreen extends StatelessWidget {
     return StudentPage(
       title: 'TutorIQ',
       actions: [
+        const NotificationBell(),
         IconButton(
           tooltip: 'Sign out',
           icon: const Icon(Icons.logout),

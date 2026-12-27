@@ -9,10 +9,12 @@ import 'package:tutor_app_management/data/class_repository.dart';
 import 'package:tutor_app_management/data/download_store.dart';
 import 'package:tutor_app_management/data/firestore/firestore_repositories.dart';
 import 'package:tutor_app_management/data/material_repository.dart';
+import 'package:tutor_app_management/data/notification_repository.dart';
 import 'package:tutor_app_management/data/payment_repository.dart';
 import 'package:tutor_app_management/data/progress_repository.dart';
 import 'package:tutor_app_management/data/student_repository.dart';
 import 'package:tutor_app_management/features/auth/auth_provider.dart';
+import 'package:tutor_app_management/features/notifications/notifications_provider.dart';
 import 'package:tutor_app_management/core/router/app_router.dart';
 import 'package:tutor_app_management/features/student/student_portal_provider.dart';
 import 'package:tutor_app_management/features/tutor/students/add_student_screen.dart';
@@ -179,6 +181,9 @@ void main() {
           Provider<MaterialRepository>.value(value: repos.materials),
           Provider<DownloadStore>.value(value: MockDownloadStore()),
           Provider<NetworkCheck>.value(value: const NetworkCheck()),
+          ChangeNotifierProvider(
+              create: (_) => NotificationsProvider(
+                  MockNotificationRepository(delay: Duration.zero), auth)),
         ],
         child: MaterialApp.router(
             routerConfig: createRouter(auth, clock: _now)),

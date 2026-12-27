@@ -14,6 +14,7 @@ import 'data/attendance_repository.dart';
 import 'data/class_repository.dart';
 import 'data/download_store.dart';
 import 'data/firestore/firestore_repositories.dart';
+import 'data/notification_repository.dart';
 import 'data/payment_repository.dart';
 import 'data/invite_repository.dart';
 import 'data/material_repository.dart';
@@ -21,6 +22,8 @@ import 'data/progress_repository.dart';
 import 'data/sample_data.dart';
 import 'data/student_repository.dart';
 import 'features/auth/auth_provider.dart';
+import 'features/notifications/notifications_provider.dart';
+import 'features/notifications/push_listener.dart';
 import 'features/tutor/attendance/attendance_provider.dart';
 import 'features/tutor/payments/payments_provider.dart';
 import 'features/tutor/schedule/schedule_provider.dart';
@@ -28,6 +31,7 @@ import 'features/tutor/students/students_provider.dart';
 import 'firebase_options.dart'; // created by `flutterfire configure`
 import 'services/auth_service.dart';
 import 'services/network_check.dart';
+import 'services/push_service.dart';
 
 /// Run with `--dart-define=MOCK_DATA=true` to use the in-memory sample
 /// data instead of Firestore (handy for trying screens; nothing is saved).
@@ -41,12 +45,14 @@ Future<void> main() async {
   // (the default is 10 minutes).
   FirebaseStorage.instance
       .setMaxDownloadRetryTime(const Duration(seconds: 30));
+  final PushService? push = useMockData ? null : FcmPushService(db);
   runApp(
     MultiProvider(
       providers: [
         ChangeNotifierProvider(
-          create: (_) => AuthProvider(AuthService())..init(),
+          create: (_) => AuthProvider(AuthService(), push: push)..init(),
         ),
+        Provider<PushService?>.value(value: push),
         // Repositories: Firestore (real, saved data) or the in-memory
         // mocks. Screens only know the interfaces, so they do not change.
         Provider<StudentRepository>(
@@ -97,6 +103,11 @@ Future<void> main() async {
               ? MockProgressRepository()
               : FirestoreProgressRepository(db),
         ),
+        Provider<NotificationRepository>(
+          create: (_) => useMockData
+              ? MockNotificationRepository()
+              : FirestoreNotificationRepository(db),
+        ),
         // "Load sample data" on an empty Students tab (Firestore only).
         Provider<SampleDataService?>.value(
           value: useMockData ? null : FirestoreSampleData(db),
@@ -117,6 +128,12 @@ Future<void> main() async {
           create: (context) => PaymentsProvider(
             context.read<PaymentRepository>(),
             context.read<StudentRepository>(),
+          ),
+        ),
+        ChangeNotifierProvider(
+          create: (context) => NotificationsProvider(
+            context.read<NotificationRepository>(),
+            context.read<AuthProvider>(),
           ),
         ),
       ],
@@ -142,6 +159,7 @@ class _TutorIQAppState extends State<TutorIQApp> {
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
       routerConfig: _router,
+      builder: (_, child) => PushListener(router: _router, child: child!),
     );
   }
 }

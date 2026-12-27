@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tutor_app_management/core/router/app_router.dart';
+import 'package:tutor_app_management/models/app_notification.dart';
 import 'package:tutor_app_management/models/app_user.dart';
 
 import 'helpers/test_app.dart';
@@ -52,6 +53,29 @@ const _screens = <(String, AppUser?, String)>[
   ('Student progress', testStudent, StudentRoutes.progress),
   ('Student materials', testStudent, StudentRoutes.materials),
   ('Student payment', testStudent, StudentRoutes.payment),
+  ('Notifications (tutor)', testTutor, notificationsRoute),
+  ('Notifications (student)', testStudent, notificationsRoute),
+];
+
+/// One unread message for each role.
+final _notifications = [
+  AppNotification(
+    id: 'n1',
+    uid: testTutor.uid,
+    type: NotificationType.overduePayment,
+    title: 'Overdue payment',
+    body: 'Aisyah Rahman still owes RM 150 for December 2026',
+    createdAt: testNow,
+  ),
+  AppNotification(
+    id: 'n2',
+    uid: testStudent.uid,
+    type: NotificationType.classReminder,
+    title: 'Class at 1:00 PM',
+    body: 'HSK 1, Tuesday, 8 December 2026, 1:00 PM to 2:00 PM. '
+        'Location: Room 2',
+    createdAt: testNow,
+  ),
 ];
 
 const _contrast = 'text contrast';
@@ -76,7 +100,7 @@ void main() {
   setUpAll(_loadRoboto);
 
   Future<void> open(WidgetTester tester, AppUser? user, String path) async {
-    final app = TestApp(signedInAs: user);
+    final app = TestApp(signedInAs: user, notifications: _notifications);
     await app.pump(tester);
     app.router.go(path);
     await tester.pumpAndSettle();

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Must match CHANNEL_ID in functions/src/index.ts. -->
+    <string name="notification_channel_id" translatable="false">tutoriq_alerts</string>
+    <!-- The same green as AppColors.primary. -->
+    <color name="notification_color">#2E7D5B</color>
+</resources>

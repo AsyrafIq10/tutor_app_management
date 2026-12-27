@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../../models/app_notification.dart';
 import '../../models/attendance.dart';
 import '../../models/class_session.dart';
 import '../../models/payment.dart';
@@ -9,6 +10,7 @@ import '../../models/progress_entry.dart';
 import '../../models/student.dart';
 import '../attendance_repository.dart';
 import '../class_repository.dart';
+import '../notification_repository.dart';
 import '../payment_repository.dart';
 import '../progress_repository.dart';
 import '../student_repository.dart';
@@ -22,6 +24,7 @@ class FirestorePaths {
   static const attendance = 'attendance';
   static const payments = 'payments';
   static const progress = 'progress';
+  static const notifications = 'notifications';
 }
 
 /// Firestore keeps a write made offline on the phone and sends it when the
@@ -333,5 +336,57 @@ class FirestoreProgressRepository implements ProgressRepository {
     );
     await writeOrQueue(ref.set(FirestoreMappers.progressToMap(saved)), writeWait);
     return saved;
+  }
+}
+
+// ---- Notifications ----
+
+/// notifications/{id}: created by the Cloud Functions (FR-17, FR-18).
+class FirestoreNotificationRepository implements NotificationRepository {
+  FirestoreNotificationRepository(this._db,
+      {this.writeWait = defaultWriteWait});
+
+  final FirebaseFirestore _db;
+  final Duration writeWait;
+
+  CollectionReference<Map<String, dynamic>> get _col =>
+      _db.collection(FirestorePaths.notifications);
+
+  /// Null for a type this version of the app does not know.
+  static AppNotification? fromMap(String id, Map<String, dynamic> d) {
+    final type = NotificationType.values.asNameMap()[d['type']];
+    final createdAt = d['createdAt'];
+    if (type == null || createdAt is! Timestamp) return null;
+    return AppNotification(
+      id: id,
+      uid: d['uid'] as String? ?? '',
+      type: type,
+      title: d['title'] as String? ?? '',
+      body: d['body'] as String? ?? '',
+      createdAt: createdAt.toDate(),
+      refId: d['refId'] as String? ?? '',
+      read: d['read'] as bool? ?? false,
+    );
+  }
+
+  /// Sorted here, so Firestore does not need an extra index.
+  @override
+  Future<List<AppNotification>> fetchFor(String uid) async {
+    final snap = await _col.where('uid', isEqualTo: uid).get();
+    return [for (final d in snap.docs) ?fromMap(d.id, d.data())]
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+  }
+
+  @override
+  Future<void> markRead(Iterable<String> ids) async {
+    final all = ids.toList();
+    // Firestore takes at most 500 changes in one batch.
+    for (var i = 0; i < all.length; i += 500) {
+      final batch = _db.batch();
+      for (final id in all.skip(i).take(500)) {
+        batch.update(_col.doc(id), {'read': true});
+      }
+      await writeOrQueue(batch.commit(), writeWait);
+    }
   }
 }
