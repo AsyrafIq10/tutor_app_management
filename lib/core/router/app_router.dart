@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../features/auth/auth_provider.dart';
 import '../../features/auth/join_screen.dart';
 import '../../features/auth/login_screen.dart';
+import '../../features/notifications/notifications_screen.dart';
 import '../../features/student/student_home_screen.dart';
 import '../../features/student/student_materials_screen.dart';
 import '../../features/student/student_payment_screen.dart';
@@ -68,6 +69,9 @@ abstract final class StudentRoutes {
   static const payment = '/student/payment';
 }
 
+/// Notifications (UI-12), used by both roles.
+const notificationsRoute = '/notifications';
+
 /// Where the router should send the user, or null to stay.
 /// Kept as a plain function so it can be unit tested (TC-03).
 String? redirectFor(AuthStatus status, AppUser? user, String location) {
@@ -102,6 +106,11 @@ GoRouter createRouter(AuthProvider auth, {DateTime Function()? clock}) {
       GoRoute(path: '/splash', builder: (_, _) => const _SplashScreen()),
       GoRoute(path: '/login', builder: (_, _) => const LoginScreen()),
       GoRoute(path: '/join', builder: (_, _) => const JoinScreen()),
+
+      GoRoute(
+        path: notificationsRoute,
+        builder: (_, _) => const NotificationsScreen(),
+      ),
 
       // Full-screen tutor pages (no bottom navigation bar).
       GoRoute(

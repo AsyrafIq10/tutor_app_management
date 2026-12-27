@@ -5,10 +5,11 @@ import 'package:provider/provider.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/formatters.dart';
-import '../../../core/widgets/coming_soon.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../data/class_repository.dart';
 import '../../auth/auth_provider.dart';
+import '../../notifications/notification_bell.dart';
+import '../../notifications/notifications_provider.dart';
 import '../attendance/attendance_provider.dart';
 import '../payments/payments_provider.dart';
 import '../schedule/class_card.dart';
@@ -90,7 +91,10 @@ class _HomeViewState extends State<_HomeView> {
     return Scaffold(
       body: SafeArea(
         child: RefreshIndicator(
-          onRefresh: home.load,
+          onRefresh: () => Future.wait([
+            home.load(),
+            context.read<NotificationsProvider>().load(),
+          ]),
           child: ListView(
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
             children: [
@@ -116,14 +120,7 @@ class _HomeViewState extends State<_HomeView> {
                       ],
                     ),
                   ),
-                  IconButton(
-                    tooltip: 'Notifications',
-                    onPressed: () => showComingSoon(context, 'Notifications'),
-                    icon: const Badge(
-                      smallSize: 8,
-                      child: Icon(Icons.notifications_outlined),
-                    ),
-                  ),
+                  const NotificationBell(),
                   IconButton(
                     tooltip: 'Sign out',
                     icon: const Icon(Icons.logout),
