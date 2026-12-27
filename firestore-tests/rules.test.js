@@ -87,6 +87,9 @@ beforeEach(async () => {
         storagePath: 'materials/m1/notes.pdf', sizeBytes: 3 }),
       put('materials/m2', { title: 'HSK 3 notes', kind: 'pdf', studentIds: ['s2'],
         storagePath: 'materials/m2/notes.pdf', sizeBytes: 3 }),
+      put('devices/phone1', { uid: 'aisyah', platform: 'android', updatedAt: start }),
+      put('notifications/n1', { uid: 'aisyah', title: 'Class at 9:00 AM', body: 'HSK 1', read: false }),
+      put('notifications/n2', { uid: 'tutor', title: 'Overdue payment', body: 'RM 150', read: false }),
       put('invites/TQ-AAAA-AAAA', invite('s1', 'Aisyah Rahman', FUTURE)),
       put('invites/TQ-BBBB-BBBB', invite('s2', 'Kevin Wong', FUTURE)),
       put('invites/TQ-OLDD-CODE', invite('s1', 'Aisyah Rahman', PAST)),
@@ -535,5 +538,50 @@ describe('FR-14 material files (Storage, TC-52)', () => {
     await assertFails(uploadBytes(ref(store('aisyah'), 'materials/m1/new.pdf'), bytes, pdf));
     await assertFails(deleteObject(ref(store('aisyah'), 'materials/m1/notes.pdf')));
     await assertSucceeds(deleteObject(ref(store('tutor'), 'materials/m1/notes.pdf')));
+  });
+});
+
+describe('notifications and phones (FR-17, FR-18)', () => {
+  const mine = (db, uid) => getDocs(query(collection(db, 'notifications'), where('uid', '==', uid)));
+
+  test('a user lists only their own notifications', async () => {
+    await assertSucceeds(mine(aisyah(), 'aisyah'));
+    await assertSucceeds(mine(tutor(), 'tutor'));
+    await assertFails(mine(aisyah(), 'tutor'));
+    await assertFails(mine(tutor(), 'aisyah'));
+    await assertFails(getDocs(collection(aisyah(), 'notifications')));
+    await assertFails(getDoc(doc(guest(), 'notifications/n1')));
+  });
+
+  test('a user can only mark their own notification as read', async () => {
+    await assertSucceeds(updateDoc(doc(aisyah(), 'notifications/n1'), { read: true }));
+    await assertFails(updateDoc(doc(aisyah(), 'notifications/n1'), { read: false }));
+    await assertFails(updateDoc(doc(aisyah(), 'notifications/n1'), { read: true, body: 'x' }));
+    await assertFails(updateDoc(doc(aisyah(), 'notifications/n2'), { read: true }));
+  });
+
+  test('nobody creates or deletes a notification from the app', async () => {
+    await assertFails(addDoc(collection(tutor(), 'notifications'),
+      { uid: 'aisyah', title: 'x', body: 'x', read: false }));
+    await assertFails(deleteDoc(doc(aisyah(), 'notifications/n1')));
+  });
+
+  test('a user saves and removes only their own phone', async () => {
+    const phone = (uid) => ({ uid, platform: 'android', updatedAt: serverTimestamp() });
+    await assertSucceeds(setDoc(doc(aisyah(), 'devices/phone2'), phone('aisyah')));
+    await assertSucceeds(setDoc(doc(aisyah(), 'devices/phone1'), phone('aisyah')));
+    // Saving a phone for someone else would send that user's alerts to it.
+    await assertFails(setDoc(doc(aisyah(), 'devices/phone3'), phone('tutor')));
+    await assertFails(setDoc(doc(outsider(), 'devices/phone3'), phone('stranger')));
+    await assertFails(setDoc(doc(aisyah(), 'devices/phone2'), { ...phone('aisyah'), role: 'Tutor' }));
+    await assertFails(deleteDoc(doc(tutor(), 'devices/phone1')));
+    await assertFails(getDoc(doc(aisyah(), 'devices/phone1')));
+    await assertSucceeds(deleteDoc(doc(aisyah(), 'devices/phone1')));
+  });
+
+  test('the next user of the same phone takes it over', async () => {
+    await assertSucceeds(setDoc(doc(tutor(), 'devices/phone1'),
+      { uid: 'tutor', platform: 'android', updatedAt: serverTimestamp() }));
+    await assertFails(deleteDoc(doc(aisyah(), 'devices/phone1')));
   });
 });
