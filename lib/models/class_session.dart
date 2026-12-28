@@ -1,4 +1,5 @@
 import 'enums.dart';
+import 'student.dart';
 
 class ClassSession {
   const ClassSession({
@@ -41,6 +42,30 @@ class ClassSession {
   /// Returns an error message, or null when the times are valid.
   static String? validateTimeRange(DateTime start, DateTime end) {
     if (!end.isAfter(start)) return 'End time must be after the start time';
+    return null;
+  }
+
+  /// FR-06: who may be in a class of this [type]. A one-to-one class has
+  /// one student, and a student registered as one-to-one is never put in
+  /// a class with others. [find] looks up a student by id.
+  /// Returns an error message, or null when the students are valid.
+  static String? validateStudents(
+    ClassType type,
+    Iterable<String> studentIds,
+    Student? Function(String id) find,
+  ) {
+    if (studentIds.isEmpty) return 'Choose at least one student';
+    if (studentIds.length == 1) return null;
+    if (type == ClassType.oneToOne) {
+      return 'Choose only one student for a one-to-one class';
+    }
+    for (final id in studentIds) {
+      final s = find(id);
+      if (s != null && s.classType == ClassType.oneToOne) {
+        return '${s.name} is registered for one-to-one classes, so no other '
+            'student can join this class';
+      }
+    }
     return null;
   }
 

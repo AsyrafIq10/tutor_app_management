@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tutor_app_management/data/student_repository.dart';
 import 'package:tutor_app_management/models/attendance.dart';
 import 'package:tutor_app_management/models/class_session.dart';
 import 'package:tutor_app_management/models/enums.dart';
@@ -37,6 +38,38 @@ void main() {
             DateTime(2026, 12, 16, 16, 30), DateTime(2026, 12, 16, 17, 30)),
         isNull,
       );
+    });
+  });
+
+  group('FR-06 one-to-one classes', () {
+    // Sample data: s1 Daniel is one-to-one, s3 Aisyah and s4 Mei Ling are group.
+    final students = {for (final s in sampleStudents()) s.id: s};
+    String? check(ClassType type, List<String> ids) =>
+        ClassSession.validateStudents(type, ids, (id) => students[id]);
+
+    test('a class needs at least one student', () {
+      expect(check(ClassType.group, []), 'Choose at least one student');
+      expect(check(ClassType.oneToOne, []), 'Choose at least one student');
+    });
+
+    test('a one-to-one class takes only one student', () {
+      expect(check(ClassType.oneToOne, ['s1']), isNull);
+      expect(check(ClassType.oneToOne, ['s3', 's4']),
+          'Choose only one student for a one-to-one class');
+    });
+
+    test('a one-to-one student cannot be in a class with others', () {
+      expect(check(ClassType.group, ['s3', 's1']),
+          startsWith('Daniel Lim is registered for one-to-one classes'));
+    });
+
+    test('group students can share a group class', () {
+      expect(check(ClassType.group, ['s3', 's4']), isNull);
+    });
+
+    test('students that are not loaded yet still count', () {
+      expect(check(ClassType.group, ['unknown']), isNull);
+      expect(check(ClassType.oneToOne, ['unknown', 'other']), isNotNull);
     });
   });
 
