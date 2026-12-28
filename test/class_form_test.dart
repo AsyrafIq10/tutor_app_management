@@ -135,4 +135,46 @@ void main() {
     expect(find.text('Add class'), findsOneWidget); // still on the form
     expect(schedule.revision, 0); // nothing was saved
   });
+
+  Future<void> tapStudent(WidgetTester tester, String name) async {
+    final chip = find.widgetWithText(FilterChip, name);
+    await tester.ensureVisible(chip);
+    await tester.tap(chip);
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('a one-to-one student cannot share a class', (tester) async {
+    final schedule = await _openForm(tester);
+    await tester.enterText(find.byType(TextFormField).at(0), 'HSK 2');
+    await tester.enterText(find.byType(TextFormField).at(1), 'Home studio');
+    await tapStudent(tester, 'Daniel Lim');
+    await tapStudent(tester, 'Aisyah Rahman');
+
+    // The message shows at once, before Save.
+    final error = find.textContaining('Daniel Lim is registered for one-to-one');
+    expect(error, findsOneWidget);
+    await _tapSave(tester);
+    expect(schedule.revision, 0); // nothing was saved
+
+    await tapStudent(tester, 'Aisyah Rahman'); // take the other student out
+    expect(error, findsNothing);
+    await _tapSave(tester);
+    expect(schedule.classesOn(_day).single.studentIds, ['s1']);
+  });
+
+  testWidgets('changing the type to one-to-one checks the students again',
+      (tester) async {
+    await _openForm(tester);
+    await tapStudent(tester, 'Aisyah Rahman');
+    await tapStudent(tester, 'Mei Ling Tan');
+    const message = 'Choose only one student for a one-to-one class';
+    expect(find.text(message), findsNothing);
+
+    await tester.ensureVisible(find.text('Group'));
+    await tester.tap(find.text('Group'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('One-to-one').last);
+    await tester.pumpAndSettle();
+    expect(find.text(message), findsOneWidget);
+  });
 }

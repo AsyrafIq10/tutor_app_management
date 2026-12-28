@@ -398,6 +398,7 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
                 ),
                 gap,
                 _StudentPicker(
+                  type: _type,
                   selected: _studentIds,
                   enabled: !_saving,
                   onChanged: (id, picked) => setState(() {
@@ -428,11 +429,13 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
 /// already in the class so editing does not drop them silently.
 class _StudentPicker extends StatelessWidget {
   const _StudentPicker({
+    required this.type,
     required this.selected,
     required this.enabled,
     required this.onChanged,
   });
 
+  final ClassType type;
   final Set<String> selected;
   final bool enabled;
   final void Function(String id, bool picked) onChanged;
@@ -443,7 +446,12 @@ class _StudentPicker extends StatelessWidget {
     final text = Theme.of(context).textTheme;
 
     return FormField<void>(
-      validator: (_) => selected.isEmpty ? 'Choose at least one student' : null,
+      // Two or more students: check at once, also when the type changes.
+      autovalidateMode: selected.length > 1
+          ? AutovalidateMode.always
+          : AutovalidateMode.onUserInteraction,
+      validator: (_) =>
+          ClassSession.validateStudents(type, selected, students.byId),
       builder: (field) {
         Widget body;
         if (!students.loaded) {
